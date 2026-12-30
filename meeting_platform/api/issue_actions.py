@@ -2,7 +2,7 @@
 
 """Issue workspace form actions."""
 
-from flask import Flask, Response, request
+from flask import Flask, Response, flash, redirect, request, url_for
 
 from meeting_platform.api.web_helpers import (
     active_member_id,
@@ -10,8 +10,10 @@ from meeting_platform.api.web_helpers import (
     get_services,
     permission_values,
 )
+from meeting_platform.application.ports import IncomingAttachment
 from meeting_platform.domain.entities import Issue
 from meeting_platform.domain.enums import IssuePermission
+from meeting_platform.domain.errors import DomainError
 
 
 def _attachment_names() -> list[str]:
@@ -26,6 +28,24 @@ def _poll_options() -> list[str]:
 
     raw_value: str = request.form.get("options", "")
     return [line.strip() for line in raw_value.splitlines() if line.strip()]
+
+
+def _uploaded_attachments() -> list[IncomingAttachment]:
+    """Reads every non-empty file submitted with the message form."""
+
+    uploads: list[IncomingAttachment] = []
+    for file_storage in request.files.getlist("attachments"):
+        filename: str = file_storage.filename or ""
+        if not filename:
+            continue
+        uploads.append(
+            IncomingAttachment(
+                name=filename,
+                content_type=file_storage.mimetype or "application/octet-stream",
+                content=file_storage.read(),
+            )
+        )
+    return uploads
 
 
 def register_issue_action_routes(app: Flask) -> None:
@@ -108,16 +128,50 @@ def register_issue_action_routes(app: Flask) -> None:
         comment_type: str = request.form.get("comment_type", "").strip()
         text: str = request.form.get("text", "").strip()
         attachments: list[str] = _attachment_names()
+        uploads: list[IncomingAttachment] = _uploaded_attachments()
 
         def action() -> str:
             """Stores the comment."""
 
             get_services().comments.add(
-                actor_id, issue_id, comment_type, text, attachments
+                actor_id,
+                issue_id,
+                comment_type,
+                text,
+                attachments,
+                uploads,
             )
             return issue_id
 
         return finish_issue_action(action, "消息已发送。", issue_id)
+
+    @app.post("/issues/<issue_id>/comments/<comment_id>/delete")
+    def comment_delete(issue_id: str, comment_id: str) -> Response:
+        """Deletes any message when requested by the issue owner."""
+
+        actor_id: str = active_member_id()
+
+        def action() -> str:
+            """Deletes the message and its attached files."""
+
+            get_services().comments.delete(actor_id, issue_id, comment_id)
+            return issue_id
+
+        return finish_issue_action(action, "消息已删除。", issue_id)
+
+    @app.post("/issues/<issue_id>/comments/<comment_id>/withdraw")
+    def comment_withdraw(issue_id: str, comment_id: str) -> Response:
+        """Withdraws a message sent by the current member."""
+
+        actor_id: str = active_member_id()
+
+        def action() -> str:
+            """Withdraws the message and its attached files."""
+
+            get_services().comments.withdraw(actor_id, issue_id, comment_id)
+            return issue_id
+
+        return finish_issue_action(action, "消息已撤回。", issue_id)
 
     @app.post("/issues/<issue_id>/polls")
     def poll_create(issue_id: str) -> Response:
@@ -163,6 +217,20 @@ def register_issue_action_routes(app: Flask) -> None:
             return issue_id
 
         return finish_issue_action(action, "投票已结束。", issue_id)
+
+    @app.post("/issues/<issue_id>/polls/<poll_id>/delete")
+    def poll_delete(issue_id: str, poll_id: str) -> Response:
+        """Deletes any poll when requested by the issue owner."""
+
+        actor_id: str = active_member_id()
+
+        def action() -> str:
+            """Deletes the poll."""
+
+            get_services().polls.delete(actor_id, issue_id, poll_id)
+            return issue_id
+
+        return finish_issue_action(action, "投票已删除。", issue_id)
 
     @app.post("/issues/<issue_id>/conclusions")
     def conclusion_propose(issue_id: str) -> Response:
@@ -230,3 +298,48 @@ def register_issue_action_routes(app: Flask) -> None:
             return issue.id
 
         return finish_issue_action(action, "成员已移除。", issue_id)
+
+    @app.post("/issues/<issue_id>/join-requests")
+    def join_request_create(issue_id: str) -> Response:
+        """Submits the current meeting member's request to join an issue."""
+
+        actor_id: str = active_member_id()
+        try:
+            get_services().issues.request_join(actor_id, issue_id)
+        except DomainError as error:
+            flash(str(error), "error")
+        else:
+            flash("加入申请已提交，请等待议题创建者处理。", "success")
+        return redirect(url_for("issue_join_page", issue_id=issue_id))
+
+    @app.post("/issues/<issue_id>/join-requests/<request_id>/approve")
+    def join_request_approve(issue_id: str, request_id: str) -> Response:
+        """Approves a join request and adds the member to the issue."""
+
+        actor_id: str = active_member_id()
+
+        def action() -> str:
+            """Approves the request."""
+
+            get_services().issues.approve_join_request(
+                actor_id, issue_id, request_id
+            )
+            return issue_id
+
+        return finish_issue_action(action, "已同意加入申请。", issue_id)
+
+    @app.post("/issues/<issue_id>/join-requests/<request_id>/reject")
+    def join_request_reject(issue_id: str, request_id: str) -> Response:
+        """Rejects a join request when requested by the issue owner."""
+
+        actor_id: str = active_member_id()
+
+        def action() -> str:
+            """Rejects the request."""
+
+            get_services().issues.reject_join_request(
+                actor_id, issue_id, request_id
+            )
+            return issue_id
+
+        return finish_issue_action(action, "已拒绝加入申请。", issue_id)

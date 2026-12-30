@@ -10,6 +10,7 @@ from flask import Flask, render_template
 from meeting_platform.api.routes import register_routes
 from meeting_platform.api.services import AppServices
 from meeting_platform.application.activity import ActivityEventHandler
+from meeting_platform.application.attachments import AttachmentService
 from meeting_platform.application.auth import AuthService
 from meeting_platform.application.conclusions import ConclusionService
 from meeting_platform.application.discussions import (
@@ -29,6 +30,9 @@ from meeting_platform.domain.errors import (
 )
 from meeting_platform.domain.events import DomainEvent
 from meeting_platform.infrastructure.csv_repositories import CsvStorage
+from meeting_platform.infrastructure.filesystem_attachments import (
+    FilesystemAttachmentStore,
+)
 from meeting_platform.infrastructure.passwords import Pbkdf2PasswordHasher
 
 
@@ -65,11 +69,21 @@ def create_app(
         SECRET_KEY=os.environ.get("MEETING_SECRET_KEY", "development-only-change-me"),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
+        MAX_CONTENT_LENGTH=50 * 1024 * 1024,
     )
     if test_config is not None:
         app.config.update(test_config)
 
-    storage: CsvStorage = CsvStorage(str(app.config["DATA_DIR"]))
+    data_directory: Path = Path(str(app.config["DATA_DIR"]))
+    attachments_directory: Path = Path(
+        str(app.config.get("ATTACHMENTS_DIR") or data_directory / "attachments")
+    )
+    app.config["ATTACHMENTS_DIR"] = str(attachments_directory)
+
+    storage: CsvStorage = CsvStorage(data_directory)
+    attachment_store: FilesystemAttachmentStore = FilesystemAttachmentStore(
+        attachments_directory
+    )
     dispatcher: EventDispatcher = EventDispatcher()
     activity_handler: ActivityEventHandler = ActivityEventHandler(
         storage.members, storage.activities
@@ -86,11 +100,24 @@ def create_app(
             storage.members, storage.meetings, storage.issues, dispatcher
         ),
         issues=IssueService(
-            storage.members, storage.meetings, storage.issues, dispatcher
+            storage.members,
+            storage.meetings,
+            storage.issues,
+            dispatcher,
+            storage.join_requests,
         ),
-        comments=CommentService(storage.issues, storage.comments, dispatcher),
+        comments=CommentService(
+            storage.issues,
+            storage.comments,
+            dispatcher,
+            storage.attachments,
+            attachment_store,
+        ),
         polls=PollService(storage.issues, storage.polls, dispatcher),
         conclusions=ConclusionService(storage.issues, storage.conclusions, dispatcher),
+        attachments=AttachmentService(
+            storage.issues, storage.attachments, attachment_store
+        ),
     )
     app.extensions["services"] = services
     register_routes(app)
@@ -106,5 +133,14 @@ def create_app(
             "error.html", status=status, message=str(error)
         )
         return response, status
+
+    @app.errorhandler(413)
+    def handle_too_large(error: object) -> tuple[object, int]:
+        """Shows a useful error when an upload exceeds the configured limit."""
+
+        response: object = render_template(
+            "error.html", status=413, message="上传内容超过 50 MB 限制。"
+        )
+        return response, 413
 
     return app

@@ -6,7 +6,7 @@
 
 This project is a local Flask web application for meetings organized as an issue tree. A meeting has one root issue. Each issue has its own members, permissions, issue tree branch, messages, polls, conclusion, and lifecycle.
 
-The browser interface provides registration, login, meeting creation, and a discussion workspace for every accessible issue. The JSON API has been removed; browser pages and HTML forms perform all operations.
+The browser interface provides registration, login, meeting creation, and a discussion workspace for every accessible issue. Browser pages and HTML forms perform all operations.
 
 ## How It Works
 
@@ -34,10 +34,12 @@ A browser request follows this path:
 The main working page is `/issues/<issue_id>`. It has three areas:
 
 - Left: the visible issue tree and selected issue.
-- Center: messages from issue members and the message composer.
-- Right: issue controls, conclusion, polls, member permissions, and meeting member forms.
+- Center: join requests, messages, the attachment review box, and the message composer.
+- Right: issue controls, conclusion, polls, members, and meeting member forms.
 
-Messages display the author, time, comment type, text, and attachment names. Messages from the current member use a different bubble style. The message list refreshes every eight seconds using another HTML page request.
+Messages display the author, time, comment type, text, and links to uploaded files. Members can upload several images, documents, or other files with one message. Files are stored under `data/attachments/<issue_id>/` and listed in the issue's file review box. Messages from the current member use a different bubble style. The message list refreshes every eight seconds using another HTML page request.
+
+Only the issue creator can add, remove, or change the permissions of issue members. Other members of the meeting can open an issue address or use the meeting dashboard to request access. Pending requests appear on the issue message board, where the issue creator can approve or reject them. A member can withdraw their own messages, and the issue creator can delete any message, poll, or non-creator member; deleting or withdrawing a message also removes its files.
 
 Issue members can use only the actions allowed by their permissions. The server checks every form submission.
 
@@ -47,7 +49,7 @@ Issue members can use only the actions allowed by their permissions. The server 
 2. Create a meeting. The system creates its root issue.
 3. Open the root issue workspace from the meeting list.
 4. Add registered users to the meeting.
-5. Add meeting members to an issue and choose their permissions.
+5. Add meeting members to an issue and choose their permissions. Meeting members who do not have access can request to join.
 6. Create sub-issues and select them in the issue tree.
 7. Send typed messages and create or vote in polls.
 8. Propose and confirm conclusions for child issues.
@@ -97,9 +99,11 @@ Meeting/
 
 - Every meeting has exactly one root issue.
 - Issues can contain recursively nested sub-issues.
-- Every issue has its own members and permission map.
+- Every issue has its own members and permission map; only its creator can manage issue membership.
 - The issue tree shows only issues visible to the current member.
 - Every message requires a valid `CommentType`.
+- A member may withdraw their own message; the issue creator may delete any message, poll, or non-creator member.
+- Uploaded files belong to one issue folder and can only be viewed by issue members.
 - A poll accepts one vote per issue member for one valid option.
 - A conclusion needs a different confirmer when the issue has multiple members. A sole member may confirm their own proposal.
 - An issue cannot be concluded or closed until all child issues are closed.
@@ -130,17 +134,19 @@ Open `http://127.0.0.1:5000` in a browser.
 | Login | `/login` | Start a session |
 | Create meeting | `/meetings/new` | Create a meeting and its root issue |
 | Issue workspace | `/issues/<issue_id>` | View the tree, messages, polls, conclusion, and members |
+| Join request | `/issues/<issue_id>/join` | Request access to an issue from its owner |
 
 ### Using the Issue Workspace
 
 1. Select a meeting and choose **Open root issue**.
 2. Select an issue in the left tree.
-3. Choose a comment type, write a message, and select **Send message**.
+3. Choose a comment type, write a message, optionally select several files, and send it.
 4. Use **Create sub-issue** to add another issue branch.
 5. Use the poll panel to create, vote in, or close a poll.
 6. Use the conclusion panel to propose and confirm a text conclusion.
 7. Use the member panel to choose permissions for each issue member.
-8. Close child issues first, then conclude and close their parent.
+8. Use the join-request cards on the message board to approve or reject access requests.
+9. Close child issues first, then conclude and close their parent.
 
 No JSON endpoint is required.
 
@@ -153,8 +159,12 @@ CSV files are stored in `data/` by default:
 - `issues.csv`
 - `comments.csv`
 - `polls.csv`
+- `join_requests.csv`
+- `attachments.csv`
 - `conclusions.csv`
 - `activities.csv`
+
+Attachment bytes are stored in `data/attachments/<issue_id>/`; `attachments.csv` stores the original name, content type, size, and owning issue/message.
 
 Each write creates a temporary file and then replaces the active CSV file. Repository interfaces allow the storage implementation to be replaced later.
 
@@ -164,4 +174,4 @@ Each write creates a temporary file and then replaces the active CSV file. Repos
 python3 -m unittest discover -s tests -v
 ```
 
-The tests cover domain rules, application workflows, CSV persistence, browser pages, meeting creation, messages, polls, conclusions, and permission forms.
+The tests cover domain rules, application workflows, CSV persistence, browser pages, membership requests, owner-only controls, message withdrawal, polls, conclusions, permission forms, and issue-scoped attachments.

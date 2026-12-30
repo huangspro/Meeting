@@ -53,6 +53,11 @@ class CsvCommentRepository(CommentRepository):
         }
         self._table.upsert(comment.id, row)
 
+    def delete(self, comment_id: str) -> None:
+        """Deletes a comment."""
+
+        self._table.delete(comment_id)
+
     @staticmethod
     def _from_row(row: dict[str, str]) -> Comment:
         """Builds a comment from a CSV row."""
@@ -105,6 +110,11 @@ class CsvPollRepository(PollRepository):
             "closed_at": poll.closed_at or "",
         }
         self._table.upsert(poll.id, row)
+
+    def delete(self, poll_id: str) -> None:
+        """Deletes a poll."""
+
+        self._table.delete(poll_id)
 
     @staticmethod
     def _from_row(row: dict[str, str]) -> Poll:

@@ -6,9 +6,11 @@ from abc import ABC, abstractmethod
 
 from meeting_platform.domain.entities import (
     Activity,
+    Attachment,
     Comment,
     Conclusion,
     Issue,
+    JoinRequest,
     Meeting,
     Member,
     Poll,
@@ -78,6 +80,10 @@ class CommentRepository(ABC):
     def save(self, comment: Comment) -> None:
         """Creates or updates a comment."""
 
+    @abstractmethod
+    def delete(self, comment_id: str) -> None:
+        """Deletes a comment."""
+
 
 class PollRepository(ABC):
     """Stores polls."""
@@ -93,6 +99,46 @@ class PollRepository(ABC):
     @abstractmethod
     def save(self, poll: Poll) -> None:
         """Creates or updates a poll."""
+
+    @abstractmethod
+    def delete(self, poll_id: str) -> None:
+        """Deletes a poll."""
+
+
+class JoinRequestRepository(ABC):
+    """Stores requests from meeting members to join issues."""
+
+    @abstractmethod
+    def get(self, request_id: str) -> JoinRequest | None:
+        """Returns a join request by id."""
+
+    @abstractmethod
+    def list(self) -> list[JoinRequest]:
+        """Returns all join requests."""
+
+    @abstractmethod
+    def save(self, join_request: JoinRequest) -> None:
+        """Creates or updates a join request."""
+
+
+class AttachmentRepository(ABC):
+    """Stores attachment metadata."""
+
+    @abstractmethod
+    def get(self, attachment_id: str) -> Attachment | None:
+        """Returns attachment metadata by id."""
+
+    @abstractmethod
+    def list(self) -> list[Attachment]:
+        """Returns all attachment metadata."""
+
+    @abstractmethod
+    def save(self, attachment: Attachment) -> None:
+        """Creates or updates attachment metadata."""
+
+    @abstractmethod
+    def delete(self, attachment_id: str) -> None:
+        """Deletes attachment metadata."""
 
 
 class ConclusionRepository(ABC):

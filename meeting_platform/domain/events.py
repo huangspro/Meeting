@@ -106,12 +106,40 @@ class IssueMemberChanged(DomainEvent):
 
 
 @dataclass(frozen=True)
+class JoinRequestCreated(DomainEvent):
+    """Raised after a meeting member asks to join an issue."""
+
+    issue_id: str
+    request_id: str
+    requester_id: str
+
+
+@dataclass(frozen=True)
+class JoinRequestResolved(DomainEvent):
+    """Raised after an issue owner approves or rejects a join request."""
+
+    issue_id: str
+    request_id: str
+    requester_id: str
+    action: str
+
+
+@dataclass(frozen=True)
 class CommentAdded(DomainEvent):
     """Raised after a structured comment is posted."""
 
     issue_id: str
     comment_id: str
     comment_type: str
+
+
+@dataclass(frozen=True)
+class CommentDeleted(DomainEvent):
+    """Raised after a message is withdrawn or removed by the owner."""
+
+    issue_id: str
+    comment_id: str
+    action: str
 
 
 @dataclass(frozen=True)
@@ -135,6 +163,14 @@ class PollVoteCast(DomainEvent):
 @dataclass(frozen=True)
 class PollClosed(DomainEvent):
     """Raised after a poll is closed."""
+
+    issue_id: str
+    poll_id: str
+
+
+@dataclass(frozen=True)
+class PollDeleted(DomainEvent):
+    """Raised after an issue owner deletes a poll."""
 
     issue_id: str
     poll_id: str

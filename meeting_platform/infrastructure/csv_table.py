@@ -55,6 +55,17 @@ class CsvTable:
                 rows[row_index] = row
             self._write_unlocked(rows)
 
+    def delete(self, identifier: str) -> None:
+        """Deletes the row with a matching id when present."""
+
+        with self._lock:
+            rows: list[dict[str, str]] = self._read_unlocked()
+            remaining: list[dict[str, str]] = [
+                row for row in rows if row.get("id") != identifier
+            ]
+            if len(remaining) != len(rows):
+                self._write_unlocked(remaining)
+
     def _read_unlocked(self) -> list[dict[str, str]]:
         """Reads rows without taking the lock."""
 

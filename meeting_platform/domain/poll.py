@@ -10,6 +10,7 @@ from meeting_platform.domain.events import (
     DomainEvent,
     PollClosed,
     PollCreated,
+    PollDeleted,
     PollVoteCast,
     now_utc,
 )
@@ -110,6 +111,18 @@ class Poll:
         self.closed_at = now_utc()
         self._events.append(
             PollClosed(
+                actor_id=actor_id,
+                occurred_at=now_utc(),
+                issue_id=self.issue_id,
+                poll_id=self.id,
+            )
+        )
+
+    def record_owner_deletion(self, actor_id: str) -> None:
+        """Records deletion of the poll by the issue owner."""
+
+        self._events.append(
+            PollDeleted(
                 actor_id=actor_id,
                 occurred_at=now_utc(),
                 issue_id=self.issue_id,

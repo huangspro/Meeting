@@ -41,6 +41,14 @@ class PollStatus(str, Enum):
     CLOSED = "closed"
 
 
+class JoinRequestStatus(str, Enum):
+    """Lifecycle states of a request to join an issue."""
+
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
 class PlatformPermission(str, Enum):
     """Permissions that apply to the whole platform."""
 

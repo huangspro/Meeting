@@ -3,6 +3,8 @@
 """Flask browser interface tests."""
 
 import unittest
+from io import BytesIO
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from flask import Flask, Response
@@ -11,6 +13,9 @@ from flask.testing import FlaskClient
 from meeting_platform.api.app import create_app
 from meeting_platform.api.services import AppServices
 from meeting_platform.domain.entities import Issue, Meeting, Member, Poll
+from meeting_platform.domain.enums import IssuePermission
+from meeting_platform.domain.errors import PermissionDenied
+from meeting_platform.infrastructure.csv_repositories import CsvStorage
 
 
 def _services(app: Flask) -> AppServices:
@@ -224,3 +229,278 @@ class WebInterfaceTests(unittest.TestCase):
                 follow_redirects=True,
             )
             self.assertIn("缺少执行此操作所需的权限", denied.get_data(as_text=True))
+
+            other_client: FlaskClient = app.test_client()
+            _register(other_client, "other")
+            other: Member = services.auth.find_by_username("other")
+            owner_client.post(
+                f"/meetings/{meeting.id}/members",
+                data={"username": "other"},
+            )
+            services.issues.add_member(
+                owner.id,
+                root_id,
+                member.id,
+                {IssuePermission.VIEW, IssuePermission.MANAGE_MEMBERS},
+            )
+            with self.assertRaises(PermissionDenied):
+                services.issues.add_member(
+                    member.id,
+                    root_id,
+                    other.id,
+                    {IssuePermission.VIEW, IssuePermission.COMMENT},
+                )
+            denied_add: Response = member_client.post(
+                f"/meetings/{meeting.id}/members",
+                data={"username": "other", "return_issue_id": root_id},
+                follow_redirects=True,
+            )
+            self.assertIn("只有议题创建者可以执行此操作", denied_add.get_data(as_text=True))
+
+    def test_join_requests_withdrawals_and_owner_deletions(self) -> None:
+        """Checks membership requests, withdrawal, and owner delete controls."""
+
+        print("[test_web] join requests and owner deletions")
+        with TemporaryDirectory() as data_directory:
+            app: Flask = create_app({"DATA_DIR": data_directory, "SECRET_KEY": "test"})
+            owner_client: FlaskClient = app.test_client()
+            _register(owner_client, "owner")
+            owner_client.post(
+                "/meetings/new",
+                data={
+                    "title": "Membership",
+                    "description": "Join requests",
+                    "scheduled_start": "2026-12-30T10:00",
+                    "location": "Room A",
+                    "duration_minutes": "30",
+                },
+            )
+            services: AppServices = _services(app)
+            owner: Member = services.auth.find_by_username("owner")
+            meeting: Meeting = services.meetings.list_for_member(owner.id)[0]
+            root_id: str = meeting.root_issue_id
+
+            member_client: FlaskClient = app.test_client()
+            _register(member_client, "member")
+            member: Member = services.auth.find_by_username("member")
+            owner_client.post(
+                f"/meetings/{meeting.id}/members",
+                data={"username": "member"},
+            )
+
+            access_redirect: Response = member_client.get(f"/issues/{root_id}")
+            self.assertEqual(access_redirect.status_code, 302)
+            self.assertIn(f"/issues/{root_id}/join", access_redirect.headers["Location"])
+            join_page: Response = member_client.get(f"/issues/{root_id}/join")
+            self.assertIn("申请加入此议题", join_page.get_data(as_text=True))
+
+            submitted: Response = member_client.post(
+                f"/issues/{root_id}/join-requests",
+                follow_redirects=True,
+            )
+            self.assertIn("等待议题创建者处理", submitted.get_data(as_text=True))
+            requests = services.issues.list_join_requests(owner.id, root_id)
+            self.assertEqual(len(requests), 1)
+            request_id: str = requests[0].id
+
+            board: Response = owner_client.get(f"/issues/{root_id}")
+            board_html: str = board.get_data(as_text=True)
+            self.assertIn("加入申请", board_html)
+            self.assertIn("同意", board_html)
+            self.assertIn("拒绝", board_html)
+            self.assertIn(f"/join-requests/{request_id}/approve", board_html)
+
+            forbidden: Response = member_client.post(
+                f"/issues/{root_id}/join-requests/{request_id}/approve",
+                follow_redirects=True,
+            )
+            self.assertIn("只有议题创建者可以执行此操作", forbidden.get_data(as_text=True))
+
+            approved: Response = owner_client.post(
+                f"/issues/{root_id}/join-requests/{request_id}/approve",
+                follow_redirects=True,
+            )
+            self.assertIn("已同意加入申请", approved.get_data(as_text=True))
+            self.assertIn(member.id, services.issues.get(owner.id, root_id).member_ids)
+
+            rejectee_client: FlaskClient = app.test_client()
+            _register(rejectee_client, "rejectee")
+            rejectee: Member = services.auth.find_by_username("rejectee")
+            owner_client.post(
+                f"/meetings/{meeting.id}/members",
+                data={"username": "rejectee"},
+            )
+            rejected_request = services.issues.request_join(rejectee.id, root_id)
+            rejected: Response = owner_client.post(
+                f"/issues/{root_id}/join-requests/{rejected_request.id}/reject",
+                follow_redirects=True,
+            )
+            self.assertIn("已拒绝加入申请", rejected.get_data(as_text=True))
+            self.assertNotIn(
+                rejectee.id, services.issues.get(owner.id, root_id).member_ids
+            )
+
+            member_comment = services.comments.add(
+                member.id, root_id, "question", "Member message"
+            )
+            owner_comment = services.comments.add(
+                owner.id, root_id, "proposal", "Owner message"
+            )
+
+            with self.assertRaises(PermissionDenied):
+                services.comments.withdraw(member.id, root_id, owner_comment.id)
+            withdrawn: Response = member_client.post(
+                f"/issues/{root_id}/comments/{member_comment.id}/withdraw",
+                follow_redirects=True,
+            )
+            self.assertIn("消息已撤回", withdrawn.get_data(as_text=True))
+            self.assertNotIn(
+                "Member message",
+                member_client.get(f"/issues/{root_id}").get_data(as_text=True),
+            )
+
+            second_member_comment = services.comments.add(
+                member.id, root_id, "objection", "Delete this message"
+            )
+            deleted_member_message: Response = owner_client.post(
+                f"/issues/{root_id}/comments/{second_member_comment.id}/delete",
+                follow_redirects=True,
+            )
+            self.assertIn("消息已删除", deleted_member_message.get_data(as_text=True))
+            self.assertIsNone(
+                CsvStorage(data_directory).comments.get(second_member_comment.id)
+            )
+
+            deleted_message: Response = owner_client.post(
+                f"/issues/{root_id}/comments/{owner_comment.id}/delete",
+                follow_redirects=True,
+            )
+            self.assertIn("消息已删除", deleted_message.get_data(as_text=True))
+            self.assertEqual(services.comments.list_for_issue(owner.id, root_id), [])
+
+            services.issues.add_member(
+                owner.id,
+                root_id,
+                member.id,
+                {
+                    IssuePermission.VIEW,
+                    IssuePermission.COMMENT,
+                    IssuePermission.MANAGE_POLLS,
+                },
+            )
+            poll: Poll = services.polls.create(
+                member.id, root_id, "Delete this?", ["Yes", "No"]
+            )
+            with self.assertRaises(PermissionDenied):
+                services.polls.delete(member.id, root_id, poll.id)
+            deleted_poll: Response = owner_client.post(
+                f"/issues/{root_id}/polls/{poll.id}/delete",
+                follow_redirects=True,
+            )
+            self.assertIn("投票已删除", deleted_poll.get_data(as_text=True))
+            self.assertEqual(services.polls.list_for_issue(owner.id, root_id), [])
+
+            removed: Response = owner_client.post(
+                f"/issues/{root_id}/members/{member.id}/remove",
+                follow_redirects=True,
+            )
+            self.assertIn("成员已移除", removed.get_data(as_text=True))
+            self.assertNotIn(member.id, services.issues.get(owner.id, root_id).member_ids)
+
+    def test_multiple_attachments_are_reviewable_and_deleted_with_message(self) -> None:
+        """Checks issue-folder storage, attachment links, access, and cleanup."""
+
+        print("[test_web] issue attachments")
+        with TemporaryDirectory() as data_directory:
+            app: Flask = create_app({"DATA_DIR": data_directory, "SECRET_KEY": "test"})
+            owner_client: FlaskClient = app.test_client()
+            _register(owner_client, "owner")
+            owner_client.post(
+                "/meetings/new",
+                data={
+                    "title": "Files",
+                    "description": "Attachment review",
+                    "scheduled_start": "2026-12-30T10:00",
+                    "location": "Room A",
+                    "duration_minutes": "30",
+                },
+            )
+            services: AppServices = _services(app)
+            owner: Member = services.auth.find_by_username("owner")
+            meeting: Meeting = services.meetings.list_for_member(owner.id)[0]
+            root_id: str = meeting.root_issue_id
+
+            member_client: FlaskClient = app.test_client()
+            _register(member_client, "member")
+            member: Member = services.auth.find_by_username("member")
+            owner_client.post(
+                f"/meetings/{meeting.id}/members",
+                data={"username": "member"},
+            )
+            services.issues.add_member(owner.id, root_id, member.id)
+
+            posted: Response = owner_client.post(
+                f"/issues/{root_id}/comments",
+                data={
+                    "comment_type": "data_supplement",
+                    "text": "Please review the files",
+                    "attachments": [
+                        (BytesIO(b"fake-png-data"), "chart.png", "image/png"),
+                        (BytesIO(b"%PDF-1.4 test"), "report.pdf", "application/pdf"),
+                    ],
+                },
+                content_type="multipart/form-data",
+                follow_redirects=True,
+            )
+            html: str = posted.get_data(as_text=True)
+            self.assertIn("Please review the files", html)
+            self.assertIn("chart.png", html)
+            self.assertIn("report.pdf", html)
+            self.assertIn("文件审阅", html)
+            self.assertIn("2 个附件", html)
+
+            attachments = services.attachments.list_for_issue(owner.id, root_id)
+            self.assertEqual(
+                {attachment.original_name for attachment in attachments},
+                {"chart.png", "report.pdf"},
+            )
+            issue_folder: Path = Path(data_directory) / "attachments" / root_id
+            self.assertTrue(issue_folder.is_dir())
+            self.assertEqual(len(list(issue_folder.iterdir())), 2)
+            for attachment in attachments:
+                self.assertTrue((issue_folder / attachment.stored_name).is_file())
+                self.assertIn(
+                    f"/issues/{root_id}/attachments/{attachment.id}",
+                    html,
+                )
+
+            image_attachment = next(
+                attachment
+                for attachment in attachments
+                if attachment.original_name == "chart.png"
+            )
+            member_view: Response = member_client.get(
+                f"/issues/{root_id}/attachments/{image_attachment.id}"
+            )
+            self.assertEqual(member_view.status_code, 200)
+            self.assertEqual(member_view.data, b"fake-png-data")
+            member_view.close()
+
+            outsider_client: FlaskClient = app.test_client()
+            _register(outsider_client, "outsider")
+            denied: Response = outsider_client.get(
+                f"/issues/{root_id}/attachments/{image_attachment.id}"
+            )
+            self.assertEqual(denied.status_code, 403)
+
+            comments = services.comments.list_for_issue(owner.id, root_id)
+            deleted: Response = owner_client.post(
+                f"/issues/{root_id}/comments/{comments[0].id}/delete",
+                follow_redirects=True,
+            )
+            self.assertIn("消息已删除", deleted.get_data(as_text=True))
+            self.assertEqual(
+                services.attachments.list_for_issue(owner.id, root_id), []
+            )
+            self.assertEqual(list(issue_folder.iterdir()), [])
+            self.assertEqual(CsvStorage(data_directory).attachments.list(), [])

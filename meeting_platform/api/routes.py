@@ -4,6 +4,7 @@
 
 from flask import Flask
 
+from meeting_platform.api.attachment_routes import register_attachment_routes
 from meeting_platform.api.auth_routes import register_page_routes
 from meeting_platform.api.issue_actions import register_issue_action_routes
 from meeting_platform.api.issue_pages import register_issue_page_routes
@@ -17,6 +18,7 @@ def register_routes(app: Flask) -> None:
     register_meeting_page_routes(app)
     register_issue_page_routes(app)
     register_issue_action_routes(app)
+    register_attachment_routes(app)
 
 
 __all__: list[str] = ["register_routes"]

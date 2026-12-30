@@ -4,6 +4,7 @@
 
 from dataclasses import dataclass
 
+from meeting_platform.application.attachments import AttachmentService
 from meeting_platform.application.auth import AuthService
 from meeting_platform.application.conclusions import ConclusionService
 from meeting_platform.application.discussions import (
@@ -24,3 +25,4 @@ class AppServices:
     comments: CommentService
     polls: PollService
     conclusions: ConclusionService
+    attachments: AttachmentService

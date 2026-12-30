@@ -41,8 +41,16 @@
     );
     const nextList = nextDocument.getElementById("message-list");
     if (nextList && nextList.innerHTML !== messageList.innerHTML) {
+      const hadRequest = Boolean(
+        messageList.querySelector(".join-request-card")
+      );
       messageList.innerHTML = nextList.innerHTML;
-      if (shouldScroll) {
+      const hasRequest = Boolean(
+        messageList.querySelector(".join-request-card")
+      );
+      if (hasRequest && !hadRequest) {
+        messageList.scrollTop = 0;
+      } else if (shouldScroll) {
         scrollToLatest();
       }
     }
@@ -108,7 +116,11 @@
     });
   }
 
-  scrollToLatest();
+  if (messageList && messageList.querySelector(".join-request-card")) {
+    messageList.scrollTop = 0;
+  } else {
+    scrollToLatest();
+  }
   if (refreshButton) {
     refreshButton.addEventListener("click", function () {
       refreshMessages(true);

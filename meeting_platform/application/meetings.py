@@ -4,8 +4,8 @@
 
 from meeting_platform.application.access import (
     require_issue,
-    require_member,
     require_meeting,
+    require_member,
 )
 from meeting_platform.application.dispatcher import EventDispatcher
 from meeting_platform.domain.entities import Issue, Meeting, Member

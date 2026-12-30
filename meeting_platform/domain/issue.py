@@ -105,6 +105,12 @@ class Issue:
         if member_id not in self.member_ids:
             raise PermissionDenied("该成员未加入此议题。")
 
+    def require_owner(self, member_id: str) -> None:
+        """Rejects anyone other than the issue creator for owner-only actions."""
+
+        if member_id != self.created_by:
+            raise PermissionDenied("只有议题创建者可以执行此操作。")
+
     def require_permission(self, member_id: str, permission: IssuePermission) -> None:
         """Checks issue membership and one operation permission."""
 
@@ -176,7 +182,7 @@ class Issue:
             issue.add_member(owner_id, member_id, {IssuePermission.VIEW})
         """
 
-        self.require_permission(actor_id, IssuePermission.MANAGE_MEMBERS)
+        self.require_owner(actor_id)
         self.require_open()
         self.member_ids.add(member_id)
         self.permissions[member_id] = set(member_permissions)
@@ -194,8 +200,7 @@ class Issue:
     def remove_member(self, actor_id: str, member_id: str) -> None:
         """Removes an issue member while preserving the creator."""
 
-        self.require_permission(actor_id, IssuePermission.MANAGE_MEMBERS)
-        self.require_open()
+        self.require_owner(actor_id)
         if member_id == self.created_by:
             raise ConflictError("无法移除议题创建者。")
         if member_id not in self.member_ids:

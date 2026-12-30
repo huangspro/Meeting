@@ -18,9 +18,11 @@ from meeting_platform.api.web_helpers import (
 )
 from meeting_platform.application.issues import IssueTreeNode
 from meeting_platform.domain.entities import (
+    Attachment,
     Comment,
     Conclusion,
     Issue,
+    JoinRequest,
     Meeting,
     Member,
     Poll,
@@ -30,7 +32,9 @@ from meeting_platform.domain.enums import (
     ConclusionStatus,
     IssuePermission,
     IssueStatus,
+    JoinRequestStatus,
 )
+from meeting_platform.domain.errors import PermissionDenied
 
 
 def _member_lookup(
@@ -38,15 +42,36 @@ def _member_lookup(
     issue: Issue,
     meeting: Meeting,
     comments: list[Comment],
+    join_requests: list[JoinRequest] | None = None,
+    attachments: list[Attachment] | None = None,
 ) -> dict[str, Member]:
     """Loads all members needed by the workspace template."""
 
     member_ids: set[str] = set(issue.member_ids) | set(meeting.member_ids)
     member_ids.update(comment.author_id for comment in comments)
+    member_ids.update(request.requester_id for request in join_requests or [])
+    member_ids.update(attachment.uploader_id for attachment in attachments or [])
     members: dict[str, Member] = {}
     for member_id in member_ids:
         members[member_id] = services.auth.get_member(member_id)
     return members
+
+
+def _is_image_attachment(attachment: Attachment) -> bool:
+    """Checks whether a stored image is safe to show as a browser preview."""
+
+    content_type: str = attachment.content_type.split(";", 1)[0].strip().lower()
+    return content_type.startswith("image/") and content_type != "image/svg+xml"
+
+
+def _format_file_size(size: int) -> str:
+    """Formats an attachment size for the review box."""
+
+    if size < 1024:
+        return f"{size} B"
+    if size < 1024 * 1024:
+        return f"{size / 1024:.1f} KB"
+    return f"{size / (1024 * 1024):.1f} MB"
 
 
 def _poll_rows(polls: list[Poll], current_member_id: str) -> list[dict[str, object]]:
@@ -87,18 +112,64 @@ def register_issue_page_routes(app: Flask) -> None:
         if member_id is None:
             return redirect(url_for("login_page"))
         services: AppServices = get_services()
-        issue: Issue = services.issues.get(member_id, issue_id)
+        try:
+            issue: Issue = services.issues.get(member_id, issue_id)
+        except PermissionDenied:
+            join_target: Issue = services.issues.get_join_target(member_id, issue_id)
+            if member_id in join_target.member_ids:
+                raise
+            return redirect(url_for("issue_join_page", issue_id=issue_id))
         meeting: Meeting = services.meetings.get(member_id, issue.meeting_id)
         tree: IssueTreeNode = services.issues.tree_for_issue(member_id, issue.id)
         comments: list[Comment] = services.comments.list_for_issue(member_id, issue.id)
-        members: dict[str, Member] = _member_lookup(services, issue, meeting, comments)
+        join_requests: list[JoinRequest] = services.issues.list_join_requests(
+            member_id, issue.id
+        )
+        pending_requests: list[JoinRequest] = [
+            request
+            for request in join_requests
+            if request.status is JoinRequestStatus.PENDING
+        ]
+        attachments: list[Attachment] = services.attachments.list_for_issue(
+            member_id, issue.id
+        )
+        members: dict[str, Member] = _member_lookup(
+            services,
+            issue,
+            meeting,
+            comments,
+            pending_requests,
+            attachments,
+        )
+        attachments_by_comment: dict[str, list[Attachment]] = {}
+        for attachment in attachments:
+            attachments_by_comment.setdefault(attachment.comment_id, []).append(
+                attachment
+            )
         comment_rows: list[dict[str, object]] = [
             {
                 "comment": comment,
                 "author": members[comment.author_id],
                 "is_current": comment.author_id == member_id,
+                "attachments": attachments_by_comment.get(comment.id, []),
             }
             for comment in comments
+        ]
+        attachment_rows: list[dict[str, object]] = [
+            {
+                "attachment": attachment,
+                "uploader": members[attachment.uploader_id],
+                "is_image": _is_image_attachment(attachment),
+                "size_label": _format_file_size(attachment.size),
+            }
+            for attachment in attachments
+        ]
+        join_request_rows: list[dict[str, object]] = [
+            {
+                "request": request,
+                "requester": members[request.requester_id],
+            }
+            for request in pending_requests
         ]
         issue_member_rows: list[dict[str, object]] = [
             {
@@ -143,6 +214,7 @@ def register_issue_page_routes(app: Flask) -> None:
             )
             for permission in IssuePermission
         }
+        is_issue_owner: bool = issue.created_by == member_id
         issue_open: bool = issue.status is IssueStatus.OPEN
         root_issue: Issue | None = services.issues.get_if_visible(
             member_id, meeting.root_issue_id
@@ -169,6 +241,8 @@ def register_issue_page_routes(app: Flask) -> None:
             meeting=meeting,
             tree=tree,
             comment_rows=comment_rows,
+            attachment_rows=attachment_rows,
+            join_request_rows=join_request_rows,
             poll_rows=poll_rows,
             conclusion=conclusion,
             conclusion_proposer=conclusion_proposer,
@@ -190,4 +264,32 @@ def register_issue_page_routes(app: Flask) -> None:
             issue_closed=issue.status is IssueStatus.CLOSED,
             can_manage_meeting=can_manage_meeting,
             can_confirm_conclusion=can_confirm_conclusion,
+            is_issue_owner=is_issue_owner,
+        )
+
+    @app.get("/issues/<issue_id>/join")
+    def issue_join_page(issue_id: str) -> object:
+        """Shows a meeting member the issue join-request page."""
+
+        member_id: str | None = session_member_id()
+        if member_id is None:
+            return redirect(url_for("login_page"))
+        services: AppServices = get_services()
+        issue: Issue = services.issues.get_join_target(member_id, issue_id)
+        if member_id in issue.member_ids:
+            return redirect(url_for("issue_page", issue_id=issue.id))
+        owner: Member = services.auth.get_member(issue.created_by)
+        latest_request: JoinRequest | None = services.issues.latest_join_request(
+            member_id, issue.id
+        )
+        return render_template(
+            "issue_join.html",
+            issue=issue,
+            owner=owner,
+            latest_request=latest_request,
+            join_request_status_labels={
+                JoinRequestStatus.PENDING.value: "等待处理",
+                JoinRequestStatus.APPROVED.value: "已同意",
+                JoinRequestStatus.REJECTED.value: "已拒绝",
+            },
         )

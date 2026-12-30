@@ -10,16 +10,21 @@ from meeting_platform.application.access import (
     ensure_parent_open,
     load_child_statuses,
     require_issue,
-    require_member,
     require_meeting,
+    require_member,
 )
 from meeting_platform.application.dispatcher import EventDispatcher
-from meeting_platform.domain.entities import Issue, Meeting, Member
-from meeting_platform.domain.enums import IssuePermission, IssueStatus
+from meeting_platform.domain.entities import Issue, JoinRequest, Meeting, Member
+from meeting_platform.domain.enums import (
+    IssuePermission,
+    IssueStatus,
+    JoinRequestStatus,
+)
 from meeting_platform.domain.errors import ConflictError, NotFoundError
 from meeting_platform.domain.events import DomainEvent
 from meeting_platform.domain.repositories import (
     IssueRepository,
+    JoinRequestRepository,
     MeetingRepository,
     MemberRepository,
 )
@@ -42,6 +47,7 @@ class IssueService:
         meetings: MeetingRepository,
         issues: IssueRepository,
         dispatcher: EventDispatcher,
+        join_requests: JoinRequestRepository | None = None,
     ) -> None:
         """Stores issue dependencies."""
 
@@ -49,6 +55,7 @@ class IssueService:
         self._meetings: MeetingRepository = meetings
         self._issues: IssueRepository = issues
         self._dispatcher: EventDispatcher = dispatcher
+        self._join_requests: JoinRequestRepository | None = join_requests
 
     def create_sub_issue(
         self,
@@ -164,6 +171,8 @@ class IssueService:
         """
 
         issue: Issue = require_issue(self._issues, issue_id)
+        issue.require_owner(actor_id)
+        issue.require_open()
         require_member(self._members, member_id)
         meeting: Meeting = require_meeting(self._meetings, issue.meeting_id)
         ensure_meeting_member(meeting, member_id)
@@ -191,10 +200,10 @@ class IssueService:
         """
 
         issue: Issue = require_issue(self._issues, issue_id)
+        issue.require_owner(actor_id)
+        issue.require_open()
         meeting: Meeting = require_meeting(self._meetings, issue.meeting_id)
         ensure_meeting_member(meeting, actor_id)
-        ensure_issue_access(issue, actor_id, IssuePermission.MANAGE_MEMBERS)
-        issue.require_open()
         clean_username: str = username.strip().casefold()
         target: Member | None = None
         for member in self._members.list():
@@ -219,6 +228,114 @@ class IssueService:
             events.extend(issue.pull_events())
         self._dispatcher.dispatch(events)
         return issue
+
+    def request_join(self, actor_id: str, issue_id: str) -> JoinRequest:
+        """Creates a join request for a member of the issue's meeting."""
+
+        repository: JoinRequestRepository = self._require_join_requests()
+        issue: Issue = require_issue(self._issues, issue_id)
+        require_member(self._members, actor_id)
+        meeting: Meeting = require_meeting(self._meetings, issue.meeting_id)
+        ensure_meeting_member(meeting, actor_id)
+        issue.require_open()
+        if actor_id in issue.member_ids:
+            raise ConflictError("你已经加入此议题。")
+        has_pending: bool = any(
+            request.issue_id == issue.id
+            and request.requester_id == actor_id
+            and request.status is JoinRequestStatus.PENDING
+            for request in repository.list()
+        )
+        if has_pending:
+            raise ConflictError("你已提交过加入申请，请等待议题创建者处理。")
+        request: JoinRequest = JoinRequest.create(issue.id, actor_id)
+        repository.save(request)
+        events: list[DomainEvent] = request.pull_events()
+        self._dispatcher.dispatch(events)
+        return request
+
+    def get_join_target(self, actor_id: str, issue_id: str) -> Issue:
+        """Returns an issue to a meeting member who may request access."""
+
+        issue: Issue = require_issue(self._issues, issue_id)
+        require_member(self._members, actor_id)
+        meeting: Meeting = require_meeting(self._meetings, issue.meeting_id)
+        ensure_meeting_member(meeting, actor_id)
+        return issue
+
+    def latest_join_request(
+        self,
+        actor_id: str,
+        issue_id: str,
+    ) -> JoinRequest | None:
+        """Returns the member's most recent request for a join target."""
+
+        repository: JoinRequestRepository = self._require_join_requests()
+        issue: Issue = require_issue(self._issues, issue_id)
+        require_member(self._members, actor_id)
+        meeting: Meeting = require_meeting(self._meetings, issue.meeting_id)
+        ensure_meeting_member(meeting, actor_id)
+        matching: list[JoinRequest] = [
+            request
+            for request in repository.list()
+            if request.issue_id == issue.id and request.requester_id == actor_id
+        ]
+        if not matching:
+            return None
+        return max(matching, key=lambda request: request.created_at)
+
+    def list_join_requests(self, actor_id: str, issue_id: str) -> list[JoinRequest]:
+        """Lists join requests for an issue visible to an issue member."""
+
+        repository: JoinRequestRepository = self._require_join_requests()
+        issue: Issue = require_issue(self._issues, issue_id)
+        ensure_issue_access(issue, actor_id, IssuePermission.VIEW)
+        return [
+            request for request in repository.list() if request.issue_id == issue.id
+        ]
+
+    def approve_join_request(
+        self,
+        actor_id: str,
+        issue_id: str,
+        request_id: str,
+    ) -> Issue:
+        """Approves a pending request and adds the requester to the issue."""
+
+        repository: JoinRequestRepository = self._require_join_requests()
+        issue: Issue = require_issue(self._issues, issue_id)
+        issue.require_owner(actor_id)
+        request: JoinRequest = self._require_join_request(issue, request_id)
+        request.require_pending()
+        target: Member = require_member(self._members, request.requester_id)
+        meeting: Meeting = require_meeting(self._meetings, issue.meeting_id)
+        ensure_meeting_member(meeting, target.id)
+        issue.add_member(actor_id, target.id, self._default_member_permissions())
+        request.approve(actor_id)
+        self._issues.save(issue)
+        repository.save(request)
+        events: list[DomainEvent] = issue.pull_events()
+        events.extend(request.pull_events())
+        self._dispatcher.dispatch(events)
+        return issue
+
+    def reject_join_request(
+        self,
+        actor_id: str,
+        issue_id: str,
+        request_id: str,
+    ) -> JoinRequest:
+        """Rejects a pending request when requested by the issue owner."""
+
+        repository: JoinRequestRepository = self._require_join_requests()
+        issue: Issue = require_issue(self._issues, issue_id)
+        issue.require_owner(actor_id)
+        request: JoinRequest = self._require_join_request(issue, request_id)
+        request.reject(actor_id)
+        repository.save(request)
+        events: list[DomainEvent] = request.pull_events()
+        self._dispatcher.dispatch(events)
+        return request
 
     def remove_member(self, actor_id: str, issue_id: str, member_id: str) -> Issue:
         """Removes a non-creator member from an issue."""
@@ -279,6 +396,25 @@ class IssueService:
                 continue
             children.append(self._build_tree(actor_id, child))
         return IssueTreeNode(issue=issue, children=children)
+
+    def _require_join_requests(self) -> JoinRequestRepository:
+        """Returns the configured join request repository."""
+
+        if self._join_requests is None:
+            raise RuntimeError("加入申请存储尚未配置。")
+        return self._join_requests
+
+    def _require_join_request(
+        self,
+        issue: Issue,
+        request_id: str,
+    ) -> JoinRequest:
+        """Returns a join request belonging to one issue."""
+
+        request: JoinRequest | None = self._require_join_requests().get(request_id)
+        if request is None or request.issue_id != issue.id:
+            raise NotFoundError("未在该议题中找到加入申请。")
+        return request
 
     @staticmethod
     def _default_member_permissions() -> set[IssuePermission]:

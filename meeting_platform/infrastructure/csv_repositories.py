@@ -4,6 +4,7 @@
 
 from pathlib import Path
 
+from meeting_platform.infrastructure.csv_attachments import CsvAttachmentRepository
 from meeting_platform.infrastructure.csv_conclusion_activity import (
     CsvActivityRepository,
     CsvConclusionRepository,
@@ -17,6 +18,7 @@ from meeting_platform.infrastructure.csv_member_meeting import (
     CsvMeetingRepository,
     CsvMemberRepository,
 )
+from meeting_platform.infrastructure.csv_memberships import CsvJoinRequestRepository
 from meeting_platform.infrastructure.csv_table import CsvTable
 
 
@@ -28,6 +30,8 @@ class CsvStorage:
     issues: CsvIssueRepository
     comments: CsvCommentRepository
     polls: CsvPollRepository
+    join_requests: CsvJoinRequestRepository
+    attachments: CsvAttachmentRepository
     conclusions: CsvConclusionRepository
     activities: CsvActivityRepository
 
@@ -121,6 +125,36 @@ class CsvStorage:
                     "status",
                     "created_at",
                     "closed_at",
+                ),
+            )
+        )
+        self.join_requests = CsvJoinRequestRepository(
+            CsvTable(
+                directory / "join_requests.csv",
+                (
+                    "id",
+                    "issue_id",
+                    "requester_id",
+                    "status",
+                    "created_at",
+                    "resolved_at",
+                    "resolved_by",
+                ),
+            )
+        )
+        self.attachments = CsvAttachmentRepository(
+            CsvTable(
+                directory / "attachments.csv",
+                (
+                    "id",
+                    "issue_id",
+                    "comment_id",
+                    "uploader_id",
+                    "original_name",
+                    "stored_name",
+                    "content_type",
+                    "size",
+                    "created_at",
                 ),
             )
         )

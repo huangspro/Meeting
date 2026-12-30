@@ -5,9 +5,10 @@
 from dataclasses import dataclass, field
 
 from meeting_platform.domain.enums import CommentType
-from meeting_platform.domain.errors import ValidationError
+from meeting_platform.domain.errors import PermissionDenied, ValidationError
 from meeting_platform.domain.events import (
     CommentAdded,
+    CommentDeleted,
     DomainEvent,
     now_utc,
 )
@@ -77,6 +78,34 @@ class Comment:
             )
         )
         return comment
+
+    def withdraw(self, actor_id: str) -> None:
+        """Records withdrawal of a message by its original author."""
+
+        if actor_id != self.author_id:
+            raise PermissionDenied("只能撤回自己发送的消息。")
+        self._events.append(
+            CommentDeleted(
+                actor_id=actor_id,
+                occurred_at=now_utc(),
+                issue_id=self.issue_id,
+                comment_id=self.id,
+                action="withdrawn",
+            )
+        )
+
+    def record_owner_deletion(self, actor_id: str) -> None:
+        """Records deletion of any message by the issue owner."""
+
+        self._events.append(
+            CommentDeleted(
+                actor_id=actor_id,
+                occurred_at=now_utc(),
+                issue_id=self.issue_id,
+                comment_id=self.id,
+                action="deleted",
+            )
+        )
 
     def pull_events(self) -> list[DomainEvent]:
         """Returns pending events and clears the event list."""
