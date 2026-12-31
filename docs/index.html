@@ -1,0 +1,698 @@
+<!-- Features: Provides a self-contained visual guide to the project. -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Issue-Driven Meeting Platform Documentation</title>
+    <style>
+      :root {
+        --bg: #f4f7fb;
+        --panel: #ffffff;
+        --ink: #172033;
+        --muted: #5e6b82;
+        --line: #d7dfeb;
+        --brand: #1d4ed8;
+        --brand-soft: #eaf1ff;
+        --green: #047857;
+        --green-soft: #e8f8f1;
+        --orange: #b45309;
+        --orange-soft: #fff5e8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: Arial, Helvetica, sans-serif;
+        line-height: 1.55;
+        margin: 0;
+      }
+      header {
+        background: #102a56;
+        color: #ffffff;
+        padding: 42px 24px;
+      }
+      .header-inner,
+      .layout {
+        margin: 0 auto;
+        max-width: 1180px;
+      }
+      header h1 {
+        font-size: 32px;
+        margin: 0 0 10px;
+      }
+      header p {
+        color: #dbe7ff;
+        margin: 0 0 18px;
+        max-width: 760px;
+      }
+      header a {
+        color: #ffffff;
+        font-weight: 700;
+      }
+      header a + a {
+        margin-left: 16px;
+      }
+      .layout {
+        display: grid;
+        gap: 24px;
+        grid-template-columns: 210px minmax(0, 1fr);
+        padding: 24px;
+      }
+      nav {
+        align-self: start;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 16px;
+        position: sticky;
+        top: 20px;
+      }
+      nav strong {
+        display: block;
+        margin-bottom: 8px;
+      }
+      nav a {
+        color: var(--brand);
+        display: block;
+        padding: 5px 0;
+        text-decoration: none;
+      }
+      main {
+        min-width: 0;
+      }
+      section {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        margin-bottom: 20px;
+        padding: 24px;
+        scroll-margin-top: 18px;
+      }
+      h2 {
+        margin-top: 0;
+      }
+      h3 {
+        margin-bottom: 6px;
+      }
+      p,
+      li {
+        color: var(--muted);
+      }
+      code,
+      pre {
+        font-family: Consolas, Monaco, monospace;
+      }
+      code {
+        background: #eef2f8;
+        border-radius: 4px;
+        padding: 2px 5px;
+      }
+      pre {
+        background: #111827;
+        border-radius: 6px;
+        color: #eef4ff;
+        overflow-x: auto;
+        padding: 16px;
+      }
+      pre code {
+        background: transparent;
+        padding: 0;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border-bottom: 1px solid var(--line);
+        padding: 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #f8fafc;
+      }
+      .cards {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .card {
+        background: #f8fafc;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 14px;
+      }
+      .card p {
+        margin: 4px 0 0;
+      }
+      .graph-wrap {
+        overflow-x: auto;
+      }
+      svg {
+        display: block;
+        height: auto;
+        min-width: 760px;
+        width: 100%;
+      }
+      svg text {
+        fill: #172033;
+        font-family: Arial, Helvetica, sans-serif;
+      }
+      .box {
+        fill: #ffffff;
+        stroke: #9fb0ca;
+        stroke-width: 1.5;
+      }
+      .process {
+        fill: var(--brand-soft);
+        stroke: #6d94e8;
+        stroke-width: 1.5;
+      }
+      .data {
+        fill: var(--green-soft);
+        stroke: #4aa98a;
+        stroke-width: 1.5;
+      }
+      .event {
+        fill: var(--orange-soft);
+        stroke: #df9b52;
+        stroke-width: 1.5;
+      }
+      .title {
+        font-size: 15px;
+        font-weight: 700;
+        text-anchor: middle;
+      }
+      .note {
+        fill: #4b5870;
+        font-size: 12px;
+        text-anchor: middle;
+      }
+      .label {
+        fill: #5e6b82;
+        font-size: 12px;
+        text-anchor: middle;
+      }
+      .arrow {
+        fill: none;
+        marker-end: url(#arrow);
+        stroke: #64748b;
+        stroke-width: 1.8;
+      }
+      .dashed {
+        stroke-dasharray: 6 5;
+      }
+      .status-line {
+        border-left: 4px solid var(--brand);
+        margin: 14px 0;
+        padding: 8px 12px;
+      }
+      @media (max-width: 820px) {
+        .layout {
+          display: block;
+          padding: 16px;
+        }
+        nav {
+          margin-bottom: 18px;
+          position: static;
+        }
+        .cards {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-inner">
+        <h1>Issue-Driven Meeting Platform</h1>
+        <p>
+          A Flask application for structured meetings based on one root issue
+          and recursively nested sub-issues.
+        </p>
+        <a href="../README.md">Open the README</a>
+        <a href="data-model.html">Data model</a>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav aria-label="Document sections">
+        <strong>Contents</strong>
+        <a href="#overview">Overview</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#workflow">Workflow</a>
+        <a href="#structure">Project structure</a>
+        <a href="#setup">Setup and run</a>
+        <a href="#authentication">Authentication</a>
+        <a href="#browser-use">Browser use</a>
+        <a href="#workspace-use">Issue workspace</a>
+        <a href="#rules">Business rules</a>
+        <a href="#storage">Storage</a>
+        <a href="#tests">Tests</a>
+      </nav>
+
+      <main>
+        <section id="overview">
+          <h2>Overview</h2>
+          <p>
+            A meeting contains one root issue. An issue can create sub-issues,
+            and each issue has its own members, permissions, comments, polls,
+            conclusion, and lifecycle.
+          </p>
+          <div class="cards">
+            <div class="card">
+              <h3>Domain rules</h3>
+              <p>Hierarchy, permissions, conclusions, and lifecycle checks.</p>
+            </div>
+            <div class="card">
+              <h3>Application services</h3>
+              <p>Coordination of each business operation and event handling.</p>
+            </div>
+            <div class="card">
+              <h3>CSV repositories</h3>
+              <p>Replaceable local storage with atomic table replacement.</p>
+            </div>
+            <div class="card">
+              <h3>Flask web pages</h3>
+              <p>HTML pages, forms, sessions, and input checks.</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="architecture">
+          <h2>Architecture</h2>
+          <p>
+            Flask web routes call application services. Services use domain
+            methods and repository interfaces. Infrastructure implements those
+            interfaces with CSV files.
+          </p>
+          <div class="graph-wrap">
+            <svg viewBox="0 0 960 310" role="img"
+                 aria-label="Layered architecture and event flow">
+              <defs>
+                <marker id="arrow" markerWidth="9" markerHeight="9"
+                        refX="7" refY="4.5" orient="auto">
+                  <path d="M0,0 L9,4.5 L0,9 Z" fill="#64748b"></path>
+                </marker>
+              </defs>
+              <rect class="box" x="20" y="30" width="150" height="70"
+                    rx="8"></rect>
+              <text class="title" x="95" y="59">Browser</text>
+              <text class="note" x="95" y="79">Pages and forms</text>
+              <rect class="process" x="230" y="30" width="160" height="70"
+                    rx="8"></rect>
+              <text class="title" x="310" y="59">Flask Web</text>
+              <text class="note" x="310" y="79">Routes and checks</text>
+              <rect class="process" x="450" y="30" width="190" height="70"
+                    rx="8"></rect>
+              <text class="title" x="545" y="59">Application</text>
+              <text class="note" x="545" y="79">Use cases and events</text>
+              <rect class="box" x="700" y="30" width="230" height="70"
+                    rx="8"></rect>
+              <text class="title" x="815" y="59">Domain</text>
+              <text class="note" x="815" y="79">Entities and rules</text>
+
+              <path class="arrow" d="M170 65 H220"></path>
+              <path class="arrow" d="M390 65 H440"></path>
+              <path class="arrow" d="M640 65 H690"></path>
+
+              <rect class="box" x="40" y="215" width="190" height="70"
+                    rx="8"></rect>
+              <text class="title" x="135" y="244">Repositories</text>
+              <text class="note" x="135" y="264">Storage interfaces</text>
+              <rect class="data" x="270" y="215" width="160" height="70"
+                    rx="8"></rect>
+              <text class="title" x="350" y="244">CSV files</text>
+              <text class="note" x="350" y="264">Local records</text>
+              <rect class="event" x="520" y="215" width="190" height="70"
+                    rx="8"></rect>
+              <text class="title" x="615" y="244">Event dispatcher</text>
+              <text class="note" x="615" y="264">Sends domain events</text>
+              <rect class="data" x="750" y="215" width="180" height="70"
+                    rx="8"></rect>
+              <text class="title" x="840" y="244">Activity handler</text>
+              <text class="note" x="840" y="264">Records history</text>
+
+              <path class="arrow"
+                    d="M520 100 V155 H135 V205"></path>
+              <path class="arrow" d="M230 250 H260"></path>
+              <path class="arrow"
+                    d="M815 100 V170 H615 V205"></path>
+              <path class="arrow" d="M710 250 H740"></path>
+              <text class="label" x="310" y="145">loads and saves</text>
+              <text class="label" x="715" y="160">creates events</text>
+            </svg>
+          </div>
+        </section>
+
+        <section id="workflow">
+          <h2>Meeting Workflow</h2>
+          <div class="graph-wrap">
+            <svg viewBox="0 0 960 430" role="img"
+                 aria-label="Issue workflow from registration to closure">
+              <defs>
+                <marker id="flow-arrow" markerWidth="9" markerHeight="9"
+                        refX="7" refY="4.5" orient="auto">
+                  <path d="M0,0 L9,4.5 L0,9 Z" fill="#64748b"></path>
+                </marker>
+              </defs>
+              <rect class="process" x="20" y="25" width="150" height="78"
+                    rx="8"></rect>
+              <text class="title" x="95" y="55">1. Verify / login</text>
+              <text class="note" x="95" y="76">Email code first</text>
+              <rect class="process" x="220" y="25" width="180" height="78"
+                    rx="8"></rect>
+              <text class="title" x="310" y="55">2. Create meeting</text>
+              <text class="note" x="310" y="76">Title and schedule</text>
+              <rect class="box" x="450" y="25" width="180" height="78"
+                    rx="8"></rect>
+              <text class="title" x="540" y="55">3. Root issue</text>
+              <text class="note" x="540" y="76">Created automatically</text>
+              <rect class="box" x="680" y="25" width="250" height="78"
+                    rx="8"></rect>
+              <text class="title" x="805" y="55">4. Sub-issues</text>
+              <text class="note" x="805" y="76">Recursive work groups</text>
+
+              <rect class="event" x="680" y="175" width="250" height="78"
+                    rx="8"></rect>
+              <text class="title" x="805" y="205">5. Discussion</text>
+              <text class="note" x="805" y="226">Comments and polls</text>
+              <rect class="box" x="420" y="175" width="210" height="78"
+                    rx="8"></rect>
+              <text class="title" x="525" y="205">6. Close child issues</text>
+              <text class="note" x="525" y="226">Confirm conclusions first</text>
+              <rect class="box" x="140" y="175" width="230" height="78"
+                    rx="8"></rect>
+              <text class="title" x="255" y="205">7. Confirm parent</text>
+              <text class="note" x="255" y="226">All children must be closed</text>
+
+              <rect class="process" x="140" y="320" width="230" height="78"
+                    rx="8"></rect>
+              <text class="title" x="255" y="350">8. Close parent</text>
+              <text class="note" x="255" y="371">Confirmed conclusion required</text>
+              <rect class="process" x="430" y="320" width="180" height="78"
+                    rx="8"></rect>
+              <text class="title" x="520" y="350">9. Reopen</text>
+              <text class="note" x="520" y="371">Parent must be open</text>
+              <rect class="box" x="670" y="320" width="230" height="78"
+                    rx="8"></rect>
+              <text class="title" x="785" y="350">10. Edit or continue</text>
+              <text class="note" x="785" y="371">New comments and decisions</text>
+
+              <path class="arrow"
+                    style="marker-end:url(#flow-arrow)"
+                    d="M170 64 H210"></path>
+              <path class="arrow"
+                    style="marker-end:url(#flow-arrow)"
+                    d="M400 64 H440"></path>
+              <path class="arrow"
+                    style="marker-end:url(#flow-arrow)"
+                    d="M630 64 H670"></path>
+              <path class="arrow"
+                    style="marker-end:url(#flow-arrow)"
+                    d="M805 103 V165"></path>
+              <path class="arrow"
+                    style="marker-end:url(#flow-arrow)"
+                    d="M680 214 H640"></path>
+              <path class="arrow"
+                    style="marker-end:url(#flow-arrow)"
+                    d="M420 214 H380"></path>
+              <path class="arrow"
+                    style="marker-end:url(#flow-arrow)"
+                    d="M255 253 V310"></path>
+              <path class="arrow dashed"
+                    style="marker-end:url(#flow-arrow)"
+                    d="M370 359 H420"></path>
+              <path class="arrow"
+                    style="marker-end:url(#flow-arrow)"
+                    d="M610 359 H660"></path>
+              <text class="label" x="525" y="274">all children closed</text>
+              <text class="label" x="500" y="302">reopen when allowed</text>
+            </svg>
+          </div>
+          <div class="status-line">
+            A parent issue has two separate gates: its conclusion can be
+            confirmed only after every child is closed, and it can be closed
+            only after its conclusion is confirmed.
+          </div>
+        </section>
+
+        <section id="structure">
+          <h2>Project Structure</h2>
+          <pre><code>Meeting/
+├── README.md
+├── requirements.txt
+├── run.py
+├── docs/index.html
+├── meeting_platform/
+│   ├── domain/          # Entities, rules, events, repository interfaces
+│   ├── application/     # Services, access checks, event dispatcher
+│   ├── infrastructure/  # CSV repositories and password hashing
+│   └── api/             # Flask pages, forms, templates, styles, scripts
+└── tests/               # Domain, workflow, and browser tests</code></pre>
+          <p>
+            Domain code does not import Flask or CSV modules. Repository
+            interfaces keep business code separate from persistence.
+          </p>
+        </section>
+
+        <section id="setup">
+          <h2>Setup and Run</h2>
+          <p>Use Python 3.10 or newer.</p>
+          <pre><code>cd /home/hhy/hhy-data/Python/Meeting
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements.txt
+export MEETING_SECRET_KEY="development-secret"
+export MEETING_SMTP_HOST="smtp.example.com"
+export MEETING_SMTP_PORT="587"
+export MEETING_SMTP_USERNAME="your-smtp-username"
+export MEETING_SMTP_PASSWORD="your-smtp-password"
+export MEETING_SMTP_FROM="no-reply@example.com"
+export MEETING_SMTP_SECURITY="starttls"
+python3 run.py</code></pre>
+          <p>
+            Open <code>http://127.0.0.1:5000</code> after the server starts.
+            <code>MEETING_SMTP_SECURITY</code> accepts <code>starttls</code>,
+            <code>ssl</code>, or <code>none</code>.
+          </p>
+        </section>
+
+        <section id="authentication">
+          <h2>Authentication and Passwords</h2>
+          <ol>
+            <li>Registration sends a 6-digit code to the user's email.</li>
+            <li>The account is created only after the code is verified.</li>
+            <li>Forgot password sends a separate 6-digit reset code.</li>
+            <li>Codes expire after 10 minutes.</li>
+            <li>Another code can be requested after 1 minute.</li>
+            <li>Signed-in users can change their password by entering the current password.</li>
+          </ol>
+          <p>
+            Email is sent with Python's built-in SMTP client. Hashed codes and
+            expiry times are stored in <code>verification_codes.csv</code>.
+          </p>
+        </section>
+
+        <section id="browser-use">
+          <h2>Browser Use</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Page</th>
+                <th>Address</th>
+                <th>Purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Register</td>
+                <td><code>/register</code></td>
+                <td>Submit account details and send an email code.</td>
+              </tr>
+              <tr>
+                <td>Verify email</td>
+                <td><code>/register/verify</code></td>
+                <td>Verify the code and create the account.</td>
+              </tr>
+              <tr>
+                <td>Login</td>
+                <td><code>/login</code></td>
+                <td>Start a login session.</td>
+              </tr>
+              <tr>
+                <td>Forgot password</td>
+                <td><code>/forgot-password</code></td>
+                <td>Send a password reset code.</td>
+              </tr>
+              <tr>
+                <td>Reset password</td>
+                <td><code>/reset-password</code></td>
+                <td>Verify the code and set a new password.</td>
+              </tr>
+              <tr>
+                <td>Change password</td>
+                <td><code>/account/password</code></td>
+                <td>Change the signed-in user's password.</td>
+              </tr>
+              <tr>
+                <td>Main page</td>
+                <td><code>/</code></td>
+                <td>View the current member and meetings.</td>
+              </tr>
+              <tr>
+                <td>Create meeting</td>
+                <td><code>/meetings/new</code></td>
+                <td>Create a meeting and its root issue.</td>
+              </tr>
+              <tr>
+                <td>Issue workspace</td>
+                <td><code>/issues/&lt;issue_id&gt;</code></td>
+                <td>Use the issue tree, messages, polls, and decisions.</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            After submitting the meeting form, the application returns to
+            <code>/</code> and lists the new meeting. Choose
+            <strong>Open root issue</strong> to enter its workspace.
+          </p>
+        </section>
+
+        <section id="workspace-use">
+          <h2>Issue Workspace</h2>
+          <p>
+            The issue workspace contains the issue tree, discussion stream,
+            decisions, and permission forms. Messages, polls, and attachments
+            refresh every five seconds with a cache-free web request.
+          </p>
+          <div class="cards">
+            <div class="card">
+              <h3>Issue tree</h3>
+              <p>Only issues visible to the current member are shown.</p>
+            </div>
+            <div class="card">
+              <h3>Messages</h3>
+              <p>Typed, color-coded messages with file links.</p>
+            </div>
+            <div class="card">
+              <h3>Decisions</h3>
+              <p>Polls, conclusions, closing, and reopening.</p>
+            </div>
+            <div class="card">
+              <h3>Permissions</h3>
+              <p>Action, issue-member, and meeting-member forms.</p>
+            </div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Area</th>
+                <th>Browser form actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Messages</td>
+                <td>
+                  <code>POST /issues/&lt;id&gt;/comments</code>
+                </td>
+              </tr>
+              <tr>
+                <td>Issue tree</td>
+                <td>
+                  <code>POST /issues/&lt;id&gt;/sub-issues</code>,
+                  <code>POST /issues/&lt;id&gt;/edit</code>
+                </td>
+              </tr>
+              <tr>
+                <td>Polls</td>
+                <td>
+                  <code>POST /issues/&lt;id&gt;/polls</code>,
+                  <code>POST /issues/&lt;id&gt;/polls/&lt;poll&gt;/vote</code>,
+                  <code>POST /issues/&lt;id&gt;/polls/&lt;poll&gt;/close</code>
+                </td>
+              </tr>
+              <tr>
+                <td>Conclusion</td>
+                <td>
+                  <code>POST /issues/&lt;id&gt;/conclusions</code>,
+                  <code>POST /issues/&lt;id&gt;/conclusions/&lt;id&gt;/confirm</code>
+                </td>
+              </tr>
+              <tr>
+                <td>Lifecycle</td>
+                <td>
+                  <code>POST /issues/&lt;id&gt;/close</code>,
+                  <code>POST /issues/&lt;id&gt;/reopen</code>
+                </td>
+              </tr>
+              <tr>
+                <td>Permissions</td>
+                <td>
+                  <code>POST /issues/&lt;id&gt;/members</code>,
+                  <code>POST /issues/&lt;id&gt;/members/&lt;member&gt;/remove</code>,
+                  <code>POST /meetings/&lt;id&gt;/members</code>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Every form returns to the issue page and displays a short result
+            message. No JSON endpoint is required.
+          </p>
+        </section>
+
+        <section id="rules">
+          <h2>Business Rules</h2>
+          <ul>
+            <li>A meeting has exactly one root issue.</li>
+            <li>Registration and password reset require an unexpired email code.</li>
+            <li>Issues can contain nested sub-issues.</li>
+            <li>Each issue has independent members and permissions.</li>
+            <li>Every comment requires a valid comment type.</li>
+            <li>A poll accepts one vote per issue member.</li>
+            <li>Every child must be closed before its parent is concluded.</li>
+            <li>A confirmed conclusion is required before an issue is closed.</li>
+            <li>Closed or concluded issues cannot be edited.</li>
+            <li>A child cannot change while its parent is concluded or closed.</li>
+          </ul>
+        </section>
+
+        <section id="storage">
+          <h2>CSV Storage</h2>
+          <p>
+            The default data directory contains one file for each record type:
+            <code>members.csv</code>, <code>meetings.csv</code>,
+            <code>meeting_join_requests.csv</code>,
+            <code>issues.csv</code>, <code>comments.csv</code>,
+            <code>polls.csv</code>, <code>join_requests.csv</code>,
+            <code>attachments.csv</code>, <code>conclusions.csv</code>,
+            <code>activities.csv</code>, and <code>verification_codes.csv</code>.
+          </p>
+          <p>
+            A write creates a temporary file and then replaces the active CSV
+            file. The domain layer depends only on repository interfaces.
+          </p>
+        </section>
+
+        <section id="tests">
+          <h2>Tests</h2>
+          <pre><code>python3 -m unittest discover -s tests -v</code></pre>
+          <p>
+            The suite covers domain rules, application workflows, CSV
+            persistence, email verification, password management, authentication pages,
+            meeting creation, messages, polls, conclusions, and permission forms.
+          </p>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

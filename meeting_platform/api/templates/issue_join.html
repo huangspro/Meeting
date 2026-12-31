@@ -1,0 +1,53 @@
+<!-- Features: Lets a meeting member request access to an issue. -->
+{% extends "base.html" %}
+{% block title %}申请加入 {{ issue.title }} - 议题会议平台{% endblock %}
+{% block styles %}
+  <link rel="stylesheet"
+        href="{{ url_for('static', filename='css/issue.css') }}">
+{% endblock %}
+{% block main_class %}page-narrow{% endblock %}
+{% block content %}
+  <div class="page-breadcrumb">
+    <a href="{{ url_for('index') }}">会议</a>
+    <span>/</span>
+    <span>{{ issue.title }}</span>
+  </div>
+
+  <section class="card join-request-page">
+    <p class="eyebrow">申请访问</p>
+    <h1>{{ issue.title }}</h1>
+    <p class="join-request-description">
+      {{ issue.description or "该议题尚未填写描述。" }}
+    </p>
+    <div class="join-target-owner">
+      <span class="mini-avatar">{{ owner.display_name[:1]|upper }}</span>
+      <span>
+        <small>议题创建者</small>
+        <strong>{{ owner.display_name }} (@{{ owner.username }})</strong>
+      </span>
+    </div>
+
+    {% if latest_request and latest_request.status.value == "pending" %}
+      <div class="request-state request-state-pending">
+        <strong>申请已提交，等待议题创建者处理。</strong>
+        <p>提交时间：{{ latest_request.created_at[:16]|replace("T", " ") }}</p>
+      </div>
+    {% else %}
+      {% if latest_request and latest_request.status.value == "rejected" %}
+        <div class="request-state request-state-rejected">
+          <strong>上一次申请未获同意。</strong>
+          <p>如果议题仍需要你参与，可以重新提交申请。</p>
+        </div>
+      {% endif %}
+      <form method="post" class="join-request-form"
+            action="{{ url_for('join_request_create', issue_id=issue.id) }}">
+        <button class="primary-button large" type="submit">
+          申请加入此议题
+        </button>
+      </form>
+      <p class="muted small-copy">
+        只有议题创建者可以同意加入申请并设置成员权限。
+      </p>
+    {% endif %}
+  </section>
+{% endblock %}

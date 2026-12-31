@@ -1,0 +1,101 @@
+<!-- Features: Provides a structured meeting creation form. -->
+{% extends "base.html" %}
+{% block title %}创建会议 - 议题会议平台{% endblock %}
+{% block main_class %}page-medium{% endblock %}
+{% block content %}
+  <div class="page-breadcrumb">
+    <a href="{{ url_for('index') }}">会议</a>
+    <span>/</span>
+    <strong>创建会议</strong>
+  </div>
+
+  <div class="form-layout">
+    <section class="card form-panel">
+      <div class="panel-title">
+        <p class="eyebrow">新建工作区</p>
+        <h1>创建会议</h1>
+        <p class="muted">
+          新会议会自动创建一个根议题。
+        </p>
+      </div>
+
+      {% if error %}
+        <div class="error-box" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('meeting_new_form') }}"
+            class="form-stack">
+        <div class="field-group">
+          <label for="title">会议标题</label>
+          <input id="title" name="title"
+                 value="{{ form.get('title', '') }}"
+                 placeholder="例如：季度规划会议" required>
+        </div>
+
+        <div class="field-group">
+          <label for="description">会议说明</label>
+          <textarea id="description" name="description"
+                    placeholder="这次会议需要决定什么？">{{ form.get('description', '') }}</textarea>
+        </div>
+
+        <div class="form-grid two-column">
+          <div class="field-group">
+            <label for="scheduled_start">开始时间</label>
+            <input id="scheduled_start" name="scheduled_start"
+                   type="datetime-local"
+                   value="{{ form.get('scheduled_start', '') }}" required>
+          </div>
+          <div class="field-group">
+            <label for="duration_minutes">时长（分钟）</label>
+            <input id="duration_minutes" name="duration_minutes"
+                   type="number" min="1"
+                   value="{{ form.get('duration_minutes', '') }}"
+                   placeholder="60" required>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="location">会议地点</label>
+          <input id="location" name="location"
+                 value="{{ form.get('location', '') }}"
+                 placeholder="例如：A 会议室或线上链接">
+        </div>
+
+        <div class="form-actions">
+          <a class="secondary-button" href="{{ url_for('index') }}">取消</a>
+          <button class="primary-button" type="submit">
+            创建会议
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <aside class="card info-panel">
+      <p class="eyebrow">后续步骤</p>
+      <h2>从根议题开始</h2>
+      <ol class="step-list">
+        <li>
+          <span>1</span>
+          <div>
+            <strong>创建会议</strong>
+            <p>保存时间、地点和创建者信息。</p>
+          </div>
+        </li>
+        <li>
+          <span>2</span>
+          <div>
+            <strong>自动打开根议题</strong>
+            <p>你将获得根议题的全部权限。</p>
+          </div>
+        </li>
+        <li>
+          <span>3</span>
+          <div>
+            <strong>添加成员与分支</strong>
+            <p>创建子议题并为每项议题独立分配权限。</p>
+          </div>
+        </li>
+      </ol>
+    </aside>
+  </div>
+{% endblock %}

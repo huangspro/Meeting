@@ -261,7 +261,7 @@ docker-compose.override.yml
 
 site/
 *.pdf
-*.html
+
 
 # ==================================================
 # Local Development

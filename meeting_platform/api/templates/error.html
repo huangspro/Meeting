@@ -1,0 +1,17 @@
+<!-- Features: Shows a clear recovery page for expected errors. -->
+{% extends "base.html" %}
+{% block title %}错误 {{ status }} - 议题会议平台{% endblock %}
+{% block main_class %}page-narrow{% endblock %}
+{% block content %}
+  <section class="error-page card">
+    <div class="error-code" aria-hidden="true">{{ status }}</div>
+    <p class="eyebrow">请求未完成</p>
+    <h1>请检查以下信息</h1>
+    <p class="error-message">{{ message }}</p>
+    {% if session.get("member_id") %}
+      <a class="button-link" href="{{ url_for('index') }}">返回会议</a>
+    {% else %}
+      <a class="button-link" href="{{ url_for('login_page') }}">前往登录</a>
+    {% endif %}
+  </section>
+{% endblock %}

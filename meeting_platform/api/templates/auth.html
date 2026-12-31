@@ -1,0 +1,101 @@
+<!-- Features: Provides registration, login, and password recovery forms. -->
+{% extends "base.html" %}
+{% block title %}{% if mode == "register" %}注册{% elif mode == "forgot" %}忘记密码{% else %}登录{% endif %} - 议题会议平台{% endblock %}
+{% block main_class %}auth-page{% endblock %}
+{% block content %}
+  <section class="auth-shell">
+    <div class="auth-intro">
+      <p class="eyebrow light">议题驱动会议</p>
+      <h1>让每次讨论都连接到明确结论。</h1>
+      <p>
+        使用议题树组织工作，在对应议题中集中讨论，并在关闭议题前确认结论。
+      </p>
+      <ul class="auth-points">
+        <li>邮箱验证码保护账号</li>
+        <li>独立设置的议题成员权限</li>
+        <li>结构化消息与投票</li>
+        <li>确认结论与操作记录</li>
+      </ul>
+    </div>
+
+    <div class="auth-panel">
+      <p class="eyebrow">成员入口</p>
+      <h2>
+        {% if mode == "register" %}注册{% elif mode == "forgot" %}找回密码{% else %}登录{% endif %}
+      </h2>
+      <p class="muted">
+        {% if mode == "register" %}
+          提交信息后，我们会向邮箱发送 6 位验证码。
+        {% elif mode == "forgot" %}
+          输入注册邮箱以获取密码重置验证码。
+        {% else %}
+          登录后继续参与会议。
+        {% endif %}
+      </p>
+
+      {% if error %}
+        <div class="error-box" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" class="form-stack">
+        {% if mode == "forgot" %}
+          <div class="field-group">
+            <label for="email">注册邮箱</label>
+            <input id="email" name="email" type="email"
+                   autocomplete="email" value="{{ form.get('email', '') }}"
+                   placeholder="name@example.com" required>
+          </div>
+        {% else %}
+          <div class="field-group">
+            <label for="username">用户名</label>
+            <input id="username" name="username" autocomplete="username"
+                   value="{{ form.get('username', '') }}"
+                   placeholder="请输入用户名" required>
+          </div>
+        {% endif %}
+
+        {% if mode == "register" %}
+          <div class="field-group">
+            <label for="display_name">显示名称</label>
+            <input id="display_name" name="display_name"
+                   autocomplete="name" value="{{ form.get('display_name', '') }}"
+                   placeholder="例如：陈晓" required>
+          </div>
+          <div class="field-group">
+            <label for="email">邮箱</label>
+            <input id="email" name="email" type="email"
+                   autocomplete="email" value="{{ form.get('email', '') }}"
+                   placeholder="name@example.com" required>
+          </div>
+        {% endif %}
+
+        {% if mode != "forgot" %}
+          <div class="field-group">
+            <label for="password">密码</label>
+            <input id="password" name="password" type="password"
+                   autocomplete="{% if mode == 'login' %}current-password{% else %}new-password{% endif %}"
+                   placeholder="至少 8 个字符" required>
+          </div>
+        {% endif %}
+
+        <button class="primary-button full" type="submit">
+          {% if mode == "register" %}发送验证码{% elif mode == "forgot" %}发送重置验证码{% else %}登录{% endif %}
+        </button>
+      </form>
+
+      <div class="auth-switch">
+        {% if mode == "login" %}
+          <a href="{{ url_for('forgot_password_page') }}">忘记密码</a>
+          <span>还没有账号？</span>
+          <a href="{{ url_for('register_page') }}">注册账号</a>
+        {% elif mode == "register" %}
+          <span>已有账号？</span>
+          <a href="{{ url_for('login_page') }}">去登录</a>
+        {% else %}
+          <span>想起密码了？</span>
+          <a href="{{ url_for('login_page') }}">返回登录</a>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+{% endblock %}

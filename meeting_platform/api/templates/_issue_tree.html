@@ -1,0 +1,31 @@
+<!-- Features: Renders expandable recursive issue tree nodes. -->
+{% macro render_tree(node, selected_id, status_labels) %}
+  <li class="tree-node" data-issue-title="{{ node.issue.title|lower }}">
+    <div class="tree-row">
+      {% if node.children %}
+        <button class="tree-toggle" type="button"
+                aria-controls="tree-children-{{ node.issue.id }}"
+                aria-expanded="true"
+                aria-label="展开或收起 {{ node.issue.title }} 的子议题">
+          <span class="chevron" aria-hidden="true"></span>
+        </button>
+      {% else %}
+        <span class="tree-spacer" aria-hidden="true"></span>
+      {% endif %}
+      <a class="tree-link{% if node.issue.id == selected_id %} is-active{% endif %}"
+         href="{{ url_for('issue_page', issue_id=node.issue.id) }}">
+        <span class="tree-title">{{ node.issue.title }}</span>
+        <span class="tree-status status-{{ node.issue.status.value }}">
+          {{ status_labels.get(node.issue.status.value, node.issue.status.value) }}
+        </span>
+      </a>
+    </div>
+    {% if node.children %}
+      <ul class="tree-children" id="tree-children-{{ node.issue.id }}">
+        {% for child in node.children %}
+          {{ render_tree(child, selected_id, status_labels) }}
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </li>
+{% endmacro %}

@@ -1,0 +1,86 @@
+<!-- Features: Provides email code, password reset, and password change forms. -->
+{% extends "base.html" %}
+{% block title %}
+  {% if mode == "verify_register" %}验证邮箱{% elif mode == "reset_password" %}重置密码{% else %}修改密码{% endif %} - 议题会议平台
+{% endblock %}
+{% block main_class %}auth-page{% endblock %}
+{% block content %}
+  <section class="auth-shell">
+    <div class="auth-intro">
+      <p class="eyebrow light">账号安全</p>
+      <h1>验证邮箱，保护账号。</h1>
+      <p>验证码有效期为 10 分钟，1 分钟后可以重新发送。</p>
+    </div>
+
+    <div class="auth-panel">
+      <p class="eyebrow">安全操作</p>
+      <h2>
+        {% if mode == "verify_register" %}验证邮箱
+        {% elif mode == "reset_password" %}重置密码
+        {% else %}修改密码{% endif %}
+      </h2>
+      {% if email %}
+        <p class="muted">验证码已发送到 <strong>{{ email }}</strong></p>
+      {% else %}
+        <p class="muted">输入当前密码并设置新密码。</p>
+      {% endif %}
+
+      {% if error %}
+        <div class="error-box" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form class="form-stack" method="post" action="{{ form_action }}">
+        {% if mode in ["verify_register", "reset_password"] %}
+          <div class="field-group">
+            <label for="code">邮箱验证码</label>
+            <input id="code" name="code" inputmode="numeric" maxlength="6"
+                   autocomplete="one-time-code" placeholder="6 位数字" required>
+          </div>
+        {% endif %}
+
+        {% if mode == "change_password" %}
+          <div class="field-group">
+            <label for="current_password">当前密码</label>
+            <input id="current_password" name="current_password" type="password"
+                   autocomplete="current-password" required>
+          </div>
+        {% endif %}
+
+        {% if mode in ["reset_password", "change_password"] %}
+          <div class="field-group">
+            <label for="new_password">新密码</label>
+            <input id="new_password" name="new_password" type="password"
+                   autocomplete="new-password" placeholder="至少 8 个字符" required>
+          </div>
+          <div class="field-group">
+            <label for="confirm_password">确认新密码</label>
+            <input id="confirm_password" name="confirm_password" type="password"
+                   autocomplete="new-password" required>
+          </div>
+        {% endif %}
+
+        <button class="primary-button full" type="submit">
+          {% if mode == "verify_register" %}验证并完成注册
+          {% elif mode == "reset_password" %}重置密码
+          {% else %}保存新密码{% endif %}
+        </button>
+      </form>
+
+      {% if resend_action %}
+        <form class="form-stack auth-resend" method="post" action="{{ resend_action }}">
+          <button class="secondary-button full" type="submit">重新发送验证码</button>
+        </form>
+      {% endif %}
+
+      <div class="auth-switch">
+        {% if mode == "verify_register" %}
+          <a href="{{ url_for('register_page') }}">返回注册</a>
+        {% elif mode == "reset_password" %}
+          <a href="{{ url_for('forgot_password_page') }}">更换邮箱</a>
+        {% else %}
+          <a href="{{ url_for('index') }}">返回会议</a>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+{% endblock %}

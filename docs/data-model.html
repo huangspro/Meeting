@@ -1,0 +1,1013 @@
+<!-- Features: Visualizes domain classes, relationships, enums, and repositories. -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Data Model - Issue-Driven Meeting Platform</title>
+    <style>
+      :root {
+        --bg: #f3f6fb;
+        --panel: #ffffff;
+        --ink: #172033;
+        --muted: #5f6d84;
+        --line: #d9e1ed;
+        --navy: #102a56;
+        --blue: #2563eb;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: Arial, Helvetica, sans-serif;
+        line-height: 1.5;
+        margin: 0;
+      }
+      header {
+        background:
+          radial-gradient(circle at 85% 15%, #28549a 0, transparent 28%),
+          linear-gradient(135deg, #0d234a, #16386d);
+        color: #ffffff;
+        padding: 48px 24px;
+      }
+      .header-inner,
+      .layout {
+        margin: 0 auto;
+        max-width: 1220px;
+      }
+      header h1 {
+        font-size: 36px;
+        margin: 4px 0 10px;
+      }
+      header p {
+        color: #dbe8ff;
+        margin: 0 0 18px;
+        max-width: 760px;
+      }
+      .eyebrow {
+        color: #8fb8ff;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .hero-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .hero-links a {
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        border-radius: 6px;
+        color: #ffffff;
+        font-weight: 700;
+        padding: 8px 12px;
+        text-decoration: none;
+      }
+      .layout {
+        display: grid;
+        gap: 24px;
+        grid-template-columns: 220px minmax(0, 1fr);
+        padding: 24px;
+      }
+      nav {
+        align-self: start;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px;
+        position: sticky;
+        top: 18px;
+      }
+      nav strong {
+        display: block;
+        margin-bottom: 8px;
+      }
+      nav a {
+        color: var(--blue);
+        display: block;
+        padding: 5px 0;
+        text-decoration: none;
+      }
+      main {
+        min-width: 0;
+      }
+      section {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        margin-bottom: 20px;
+        padding: 24px;
+        scroll-margin-top: 18px;
+      }
+      h2 {
+        margin: 0 0 14px;
+      }
+      h3 {
+        margin: 0;
+      }
+      p {
+        color: var(--muted);
+      }
+      code {
+        background: #eef2f8;
+        border-radius: 4px;
+        color: #253a60;
+        font-family: Consolas, Monaco, monospace;
+        padding: 2px 5px;
+      }
+      .summary-grid,
+      .enum-grid,
+      .repo-grid,
+      .callout-grid {
+        display: grid;
+        gap: 14px;
+      }
+      .summary-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .summary-card,
+      .enum-card,
+      .repo-card,
+      .callout {
+        background: #f8fafc;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 15px;
+      }
+      .summary-card strong {
+        color: var(--navy);
+        display: block;
+        font-size: 24px;
+      }
+      .summary-card span {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .callout-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-top: 16px;
+      }
+      .callout h3 {
+        color: var(--navy);
+        margin-bottom: 5px;
+      }
+      .callout p {
+        margin: 0;
+      }
+      .graph-wrap {
+        background: #f8faff;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow-x: auto;
+        padding: 10px;
+      }
+      svg {
+        display: block;
+        height: auto;
+        min-width: 760px;
+        width: 100%;
+      }
+      svg text {
+        fill: #172033;
+        font-family: Arial, Helvetica, sans-serif;
+      }
+      .node-title {
+        font-size: 15px;
+        font-weight: 700;
+        text-anchor: middle;
+      }
+      .node-note {
+        fill: #52627d;
+        font-size: 12px;
+        text-anchor: middle;
+      }
+      .edge-label {
+        fill: #64748b;
+        font-size: 11px;
+        text-anchor: middle;
+      }
+      .edge {
+        fill: none;
+        marker-end: url(#arrow);
+        stroke: #718096;
+        stroke-width: 1.8;
+      }
+      .edge-dashed {
+        stroke-dasharray: 6 5;
+      }
+      .member-node {
+        fill: #eef2ff;
+        stroke: #6366f1;
+      }
+      .meeting-node {
+        fill: #ecfeff;
+        stroke: #0891b2;
+      }
+      .issue-node {
+        fill: #eff6ff;
+        stroke: #3b82f6;
+      }
+      .comment-node {
+        fill: #ecfdf5;
+        stroke: #10b981;
+      }
+      .poll-node {
+        fill: #fffbeb;
+        stroke: #f59e0b;
+      }
+      .conclusion-node {
+        fill: #f5f3ff;
+        stroke: #8b5cf6;
+      }
+      .activity-node {
+        fill: #fff1f2;
+        stroke: #e11d48;
+      }
+      .node {
+        stroke-width: 1.6;
+      }
+      .legend {
+        color: var(--muted);
+        display: flex;
+        flex-wrap: wrap;
+        font-size: 13px;
+        gap: 16px;
+        margin-top: 12px;
+      }
+      .legend span::before {
+        border-radius: 50%;
+        content: "";
+        display: inline-block;
+        height: 9px;
+        margin-right: 6px;
+        width: 9px;
+      }
+      .legend .identity::before {
+        background: #6366f1;
+      }
+      .legend .conversation::before {
+        background: #10b981;
+      }
+      .legend .decision::before {
+        background: #f59e0b;
+      }
+      .legend .history::before {
+        background: #e11d48;
+      }
+      .class-grid {
+        display: grid;
+        gap: 18px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .class-card {
+        --accent: #3b82f6;
+        --soft: #eff6ff;
+        background: #ffffff;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .class-card.member {
+        --accent: #6366f1;
+        --soft: #eef2ff;
+      }
+      .class-card.verification {
+        --accent: #0f766e;
+        --soft: #ecfdf5;
+      }
+      .class-card.meeting {
+        --accent: #0891b2;
+        --soft: #ecfeff;
+      }
+      .class-card.issue {
+        --accent: #3b82f6;
+        --soft: #eff6ff;
+      }
+      .class-card.comment {
+        --accent: #10b981;
+        --soft: #ecfdf5;
+      }
+      .class-card.poll {
+        --accent: #d97706;
+        --soft: #fffbeb;
+      }
+      .class-card.conclusion {
+        --accent: #8b5cf6;
+        --soft: #f5f3ff;
+      }
+      .class-card.activity {
+        --accent: #e11d48;
+        --soft: #fff1f2;
+      }
+      .class-card.wide {
+        grid-column: 1 / -1;
+      }
+      .class-header {
+        align-items: center;
+        background: var(--soft);
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        justify-content: space-between;
+        padding: 14px 16px;
+      }
+      .class-header h3 {
+        color: var(--accent);
+        font-family: Consolas, Monaco, monospace;
+        font-size: 19px;
+      }
+      .class-kind {
+        background: #ffffff;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 700;
+        padding: 3px 8px;
+        text-transform: uppercase;
+      }
+      .class-body {
+        padding: 14px 16px 16px;
+      }
+      .fields {
+        border-collapse: collapse;
+        font-size: 13px;
+        width: 100%;
+      }
+      .fields th {
+        background: #f8fafc;
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.04em;
+        text-align: left;
+        text-transform: uppercase;
+      }
+      .fields th,
+      .fields td {
+        border-bottom: 1px solid #e8edf4;
+        padding: 7px 6px;
+        vertical-align: top;
+      }
+      .fields tr:last-child td {
+        border-bottom: 0;
+      }
+      .field-name {
+        font-family: Consolas, Monaco, monospace;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .field-type {
+        color: var(--accent);
+        font-family: Consolas, Monaco, monospace;
+        font-size: 12px;
+      }
+      .internal-tag {
+        background: #e2e8f0;
+        border-radius: 999px;
+        color: #475569;
+        font-size: 10px;
+        margin-left: 4px;
+        padding: 1px 5px;
+        text-transform: uppercase;
+      }
+      .method-line {
+        border-top: 1px solid #e8edf4;
+        color: var(--muted);
+        font-size: 12px;
+        margin: 12px 0 0;
+        padding-top: 10px;
+      }
+      .method-line code {
+        background: var(--soft);
+        color: #334155;
+        display: inline-block;
+        margin: 2px 2px 2px 0;
+      }
+      .enum-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .enum-card h3,
+      .repo-card h3 {
+        color: var(--navy);
+        font-family: Consolas, Monaco, monospace;
+        margin-bottom: 8px;
+      }
+      .chip-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chip {
+        background: #eef4ff;
+        border: 1px solid #d6e2fb;
+        border-radius: 999px;
+        color: #274b8a;
+        font-family: Consolas, Monaco, monospace;
+        font-size: 12px;
+        padding: 4px 8px;
+      }
+      .repo-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .repo-card {
+        border-left: 4px solid #2563eb;
+      }
+      .repo-methods {
+        color: var(--muted);
+        font-size: 13px;
+        margin: 0;
+        padding-left: 18px;
+      }
+      @media (max-width: 900px) {
+        .layout {
+          display: block;
+          padding: 16px;
+        }
+        nav {
+          margin-bottom: 18px;
+          position: static;
+        }
+        .class-grid,
+        .enum-grid,
+        .repo-grid,
+        .callout-grid,
+        .summary-grid {
+          grid-template-columns: 1fr;
+        }
+        .class-card.wide {
+          grid-column: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-inner">
+        <p class="eyebrow">Domain reference</p>
+        <h1>Data Model and Class Components</h1>
+        <p>
+          The core records, fields, relationships, enums, and repository
+          contracts used by the Issue-Driven Meeting Platform.
+        </p>
+        <div class="hero-links">
+          <a href="../README.md">README</a>
+          <a href="index.html">Visual guide</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav aria-label="Data model sections">
+        <strong>Contents</strong>
+        <a href="#overview">Overview</a>
+        <a href="#relationships">Relationships</a>
+        <a href="#member-class">Member</a>
+        <a href="#verification-class">VerificationCode</a>
+        <a href="#meeting-class">Meeting</a>
+        <a href="#issue-class">Issue</a>
+        <a href="#comment-class">Comment</a>
+        <a href="#poll-class">Poll</a>
+        <a href="#conclusion-class">Conclusion</a>
+        <a href="#activity-class">Activity</a>
+        <a href="#enums">Enums</a>
+        <a href="#repositories">Repositories</a>
+      </nav>
+
+      <main>
+        <section id="overview">
+          <h2>Overview</h2>
+          <p>
+            The model keeps references by ID. A <code>Meeting</code> points to
+            one root issue, and an <code>Issue</code> can point to child issues
+            recursively. Discussion and decision records belong to one issue.
+          </p>
+          <div class="summary-grid">
+            <div class="summary-card">
+              <strong>11</strong>
+              <span>Core entity classes</span>
+            </div>
+            <div class="summary-card">
+              <strong>8</strong>
+              <span>Status and permission enums</span>
+            </div>
+            <div class="summary-card">
+              <strong>11</strong>
+              <span>Repository interfaces</span>
+            </div>
+          </div>
+          <div class="callout-grid">
+            <div class="callout">
+              <h3>ID references</h3>
+              <p>
+                Fields ending in <code>_id</code> or <code>_ids</code> refer
+                to records stored separately.
+              </p>
+            </div>
+            <div class="callout">
+              <h3>Internal events</h3>
+              <p>
+                Entity objects temporarily hold pending domain events in
+                <code>_events</code>. This field is not stored in CSV files.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="relationships">
+          <h2>Class Relationships</h2>
+          <div class="graph-wrap">
+            <svg viewBox="0 0 1000 590" role="img"
+                 aria-label="Relationships between the domain classes">
+              <defs>
+                <marker id="arrow" markerWidth="9" markerHeight="9"
+                        refX="7" refY="4.5" orient="auto">
+                  <path d="M0,0 L9,4.5 L0,9 Z" fill="#718096"></path>
+                </marker>
+              </defs>
+
+              <rect class="node member-node" x="390" y="28" width="220"
+                    height="72" rx="9"></rect>
+              <text class="node-title" x="500" y="58">Member</text>
+              <text class="node-note" x="500" y="78">Account and activity</text>
+
+              <rect class="node meeting-node" x="30" y="28" width="220"
+                    height="72" rx="9"></rect>
+              <text class="node-title" x="140" y="58">Meeting</text>
+              <text class="node-note" x="140" y="78">Session and root reference</text>
+
+              <rect class="node activity-node" x="750" y="28" width="220"
+                    height="72" rx="9"></rect>
+              <text class="node-title" x="860" y="58">Activity</text>
+              <text class="node-note" x="860" y="78">Immutable operation record</text>
+
+              <rect class="node issue-node" x="390" y="210" width="220"
+                    height="86" rx="9"></rect>
+              <text class="node-title" x="500" y="241">Issue</text>
+              <text class="node-note" x="500" y="261">Members, permissions, hierarchy</text>
+              <text class="node-note" x="500" y="278">status, and conclusion</text>
+
+              <rect class="node comment-node" x="25" y="450" width="190"
+                    height="76" rx="9"></rect>
+              <text class="node-title" x="120" y="481">Comment</text>
+              <text class="node-note" x="120" y="501">Typed issue message</text>
+
+              <rect class="node poll-node" x="250" y="450" width="190"
+                    height="76" rx="9"></rect>
+              <text class="node-title" x="345" y="481">Poll</text>
+              <text class="node-note" x="345" y="501">Options and member votes</text>
+
+              <rect class="node conclusion-node" x="475" y="450" width="210"
+                    height="76" rx="9"></rect>
+              <text class="node-title" x="580" y="481">Conclusion</text>
+              <text class="node-note" x="580" y="501">Proposal and confirmation</text>
+
+              <rect class="node activity-node" x="730" y="450" width="220"
+                    height="76" rx="9"></rect>
+              <text class="node-title" x="840" y="481">IssuePermission</text>
+              <text class="node-note" x="840" y="501">Member-specific action set</text>
+
+              <path class="edge" d="M140 100 V160 H420 V200"></path>
+              <text class="edge-label" x="210" y="148">one root issue</text>
+
+              <path class="edge edge-dashed"
+                    d="M610 250 C700 235 700 290 612 275"></path>
+              <text class="edge-label" x="730" y="248">recursive children</text>
+
+              <path class="edge" d="M500 100 V200"></path>
+              <text class="edge-label" x="550" y="142">member IDs</text>
+
+              <path class="edge" d="M610 92 H740"></path>
+              <text class="edge-label" x="680" y="82">owns activity</text>
+
+              <path class="edge" d="M500 296 V360 H120 V440"></path>
+              <text class="edge-label" x="260" y="350">Comment</text>
+
+              <path class="edge" d="M500 360 H345 V440"></path>
+              <text class="edge-label" x="390" y="350">Poll</text>
+
+              <path class="edge" d="M500 360 V440"></path>
+              <text class="edge-label" x="540" y="395">Conclusion</text>
+
+              <path class="edge edge-dashed"
+                    d="M420 92 C280 100 100 230 65 440"></path>
+              <text class="edge-label" x="110" y="310">writes / votes / confirms</text>
+
+              <path class="edge" d="M500 360 H840 V440"></path>
+              <text class="edge-label" x="720" y="350">permission map</text>
+            </svg>
+          </div>
+          <div class="legend">
+            <span class="identity">Identity and membership</span>
+            <span class="conversation">Conversation data</span>
+            <span class="decision">Decision data</span>
+            <span class="history">History and permission data</span>
+          </div>
+        </section>
+
+        <section id="entities">
+          <h2>Entity Classes</h2>
+          <div class="class-grid">
+            <article class="class-card member" id="member-class">
+              <div class="class-header">
+                <h3>Member</h3>
+                <span class="class-kind">Identity</span>
+              </div>
+              <div class="class-body">
+                <table class="fields">
+                  <thead>
+                    <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td class="field-name">id</td><td class="field-type">str</td><td>Unique member ID.</td></tr>
+                    <tr><td class="field-name">username</td><td class="field-type">str</td><td>Login name.</td></tr>
+                    <tr><td class="field-name">display_name</td><td class="field-type">str</td><td>Name shown in the UI.</td></tr>
+                    <tr><td class="field-name">email</td><td class="field-type">str</td><td>Email address.</td></tr>
+                    <tr><td class="field-name">password_hash</td><td class="field-type">str</td><td>Encoded PBKDF2 password hash.</td></tr>
+                    <tr><td class="field-name">permissions</td><td class="field-type">set[PlatformPermission]</td><td>Platform permissions.</td></tr>
+                    <tr><td class="field-name">activity_ids</td><td class="field-type">list[str]</td><td>Activity record IDs.</td></tr>
+                    <tr><td class="field-name">online</td><td class="field-type">bool</td><td>Current online state.</td></tr>
+                    <tr><td class="field-name">created_at</td><td class="field-type">str</td><td>UTC creation time.</td></tr>
+                    <tr><td class="field-name">_events <span class="internal-tag">internal</span></td><td class="field-type">list[DomainEvent]</td><td>Pending unpulled events.</td></tr>
+                  </tbody>
+                </table>
+                <p class="method-line">
+                  <code>create()</code>
+                  <code>has_permission()</code>
+                  <code>sign_in()</code>
+                  <code>sign_out()</code>
+                  <code>add_activity()</code>
+                </p>
+              </div>
+            </article>
+
+            <article class="class-card verification" id="verification-class">
+              <div class="class-header">
+                <h3>VerificationCode</h3>
+                <span class="class-kind">Account security</span>
+              </div>
+              <div class="class-body">
+                <table class="fields">
+                  <thead>
+                    <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td class="field-name">id</td><td class="field-type">str</td><td>Unique code record ID.</td></tr>
+                    <tr><td class="field-name">email</td><td class="field-type">str</td><td>Recipient email address.</td></tr>
+                    <tr><td class="field-name">purpose</td><td class="field-type">VerificationPurpose</td><td>Registration or password reset.</td></tr>
+                    <tr><td class="field-name">code_hash</td><td class="field-type">str</td><td>Hashed six-digit code.</td></tr>
+                    <tr><td class="field-name">created_at</td><td class="field-type">str</td><td>UTC send time.</td></tr>
+                    <tr><td class="field-name">expires_at</td><td class="field-type">str</td><td>UTC expiry time.</td></tr>
+                    <tr><td class="field-name">used_at</td><td class="field-type">str | None</td><td>UTC time when accepted.</td></tr>
+                  </tbody>
+                </table>
+                <p class="method-line">
+                  <code>create()</code>
+                </p>
+              </div>
+            </article>
+
+            <article class="class-card meeting" id="meeting-class">
+              <div class="class-header">
+                <h3>Meeting</h3>
+                <span class="class-kind">Session</span>
+              </div>
+              <div class="class-body">
+                <table class="fields">
+                  <thead>
+                    <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td class="field-name">id</td><td class="field-type">str</td><td>Unique meeting ID.</td></tr>
+                    <tr><td class="field-name">title</td><td class="field-type">str</td><td>Meeting title.</td></tr>
+                    <tr><td class="field-name">description</td><td class="field-type">str</td><td>Meeting purpose or notes.</td></tr>
+                    <tr><td class="field-name">scheduled_start</td><td class="field-type">str</td><td>Start date and time.</td></tr>
+                    <tr><td class="field-name">location</td><td class="field-type">str</td><td>Meeting location.</td></tr>
+                    <tr><td class="field-name">duration_minutes</td><td class="field-type">int</td><td>Positive duration.</td></tr>
+                    <tr><td class="field-name">member_ids</td><td class="field-type">set[str]</td><td>Members in the meeting.</td></tr>
+                    <tr><td class="field-name">root_issue_id</td><td class="field-type">str</td><td>Exactly one root issue.</td></tr>
+                    <tr><td class="field-name">created_by</td><td class="field-type">str</td><td>Creator member ID.</td></tr>
+                    <tr><td class="field-name">created_at</td><td class="field-type">str</td><td>UTC creation time.</td></tr>
+                    <tr><td class="field-name">_events <span class="internal-tag">internal</span></td><td class="field-type">list[DomainEvent]</td><td>Pending unpulled events.</td></tr>
+                  </tbody>
+                </table>
+                <p class="method-line">
+                  <code>create()</code>
+                  <code>add_member()</code>
+                  <code>pull_events()</code>
+                </p>
+              </div>
+            </article>
+
+            <article class="class-card issue wide" id="issue-class">
+              <div class="class-header">
+                <h3>Issue</h3>
+                <span class="class-kind">Core entity</span>
+              </div>
+              <div class="class-body">
+                <table class="fields">
+                  <thead>
+                    <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td class="field-name">id</td><td class="field-type">str</td><td>Unique issue ID.</td></tr>
+                    <tr><td class="field-name">meeting_id</td><td class="field-type">str</td><td>Owning meeting ID.</td></tr>
+                    <tr><td class="field-name">parent_issue_id</td><td class="field-type">str | None</td><td>Parent issue; empty for the root.</td></tr>
+                    <tr><td class="field-name">title</td><td class="field-type">str</td><td>Issue title.</td></tr>
+                    <tr><td class="field-name">description</td><td class="field-type">str</td><td>Issue scope and details.</td></tr>
+                    <tr><td class="field-name">status</td><td class="field-type">IssueStatus</td><td>Open, concluded, or closed.</td></tr>
+                    <tr><td class="field-name">member_ids</td><td class="field-type">set[str]</td><td>Members assigned to this issue.</td></tr>
+                    <tr><td class="field-name">permissions</td><td class="field-type">dict[str, set[IssuePermission]]</td><td>Permissions keyed by member ID.</td></tr>
+                    <tr><td class="field-name">child_ids</td><td class="field-type">list[str]</td><td>Direct sub-issue IDs.</td></tr>
+                    <tr><td class="field-name">conclusion_id</td><td class="field-type">str | None</td><td>Active proposed conclusion.</td></tr>
+                    <tr><td class="field-name">created_by</td><td class="field-type">str</td><td>Creator member ID.</td></tr>
+                    <tr><td class="field-name">created_at</td><td class="field-type">str</td><td>UTC creation time.</td></tr>
+                    <tr><td class="field-name">updated_at</td><td class="field-type">str</td><td>UTC last-update time.</td></tr>
+                    <tr><td class="field-name">_events <span class="internal-tag">internal</span></td><td class="field-type">list[DomainEvent]</td><td>Pending unpulled events.</td></tr>
+                  </tbody>
+                </table>
+                <p class="method-line">
+                  <code>create()</code>
+                  <code>require_permission()</code>
+                  <code>update_details()</code>
+                  <code>add_child()</code>
+                  <code>add_member()</code>
+                  <code>set_active_conclusion()</code>
+                  <code>mark_concluded()</code>
+                  <code>close()</code>
+                  <code>reopen()</code>
+                </p>
+              </div>
+            </article>
+
+            <article class="class-card comment" id="comment-class">
+              <div class="class-header">
+                <h3>Comment</h3>
+                <span class="class-kind">Discussion</span>
+              </div>
+              <div class="class-body">
+                <table class="fields">
+                  <thead>
+                    <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td class="field-name">id</td><td class="field-type">str</td><td>Unique comment ID.</td></tr>
+                    <tr><td class="field-name">issue_id</td><td class="field-type">str</td><td>Issue that owns the message.</td></tr>
+                    <tr><td class="field-name">author_id</td><td class="field-type">str</td><td>Writing member ID.</td></tr>
+                    <tr><td class="field-name">comment_type</td><td class="field-type">CommentType</td><td>Purpose of the message.</td></tr>
+                    <tr><td class="field-name">text</td><td class="field-type">str</td><td>Required message text.</td></tr>
+                    <tr><td class="field-name">attachment_names</td><td class="field-type">list[str]</td><td>Named attachments.</td></tr>
+                    <tr><td class="field-name">created_at</td><td class="field-type">str</td><td>UTC creation time.</td></tr>
+                    <tr><td class="field-name">_events <span class="internal-tag">internal</span></td><td class="field-type">list[DomainEvent]</td><td>Pending unpulled events.</td></tr>
+                  </tbody>
+                </table>
+                <p class="method-line">
+                  <code>create()</code>
+                  <code>pull_events()</code>
+                </p>
+              </div>
+            </article>
+
+            <article class="class-card poll" id="poll-class">
+              <div class="class-header">
+                <h3>Poll</h3>
+                <span class="class-kind">Decision</span>
+              </div>
+              <div class="class-body">
+                <table class="fields">
+                  <thead>
+                    <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td class="field-name">id</td><td class="field-type">str</td><td>Unique poll ID.</td></tr>
+                    <tr><td class="field-name">issue_id</td><td class="field-type">str</td><td>Owning issue ID.</td></tr>
+                    <tr><td class="field-name">created_by</td><td class="field-type">str</td><td>Creator member ID.</td></tr>
+                    <tr><td class="field-name">question</td><td class="field-type">str</td><td>Poll question.</td></tr>
+                    <tr><td class="field-name">options</td><td class="field-type">dict[str, str]</td><td>Option ID to option text.</td></tr>
+                    <tr><td class="field-name">votes</td><td class="field-type">dict[str, str]</td><td>Member ID to option ID.</td></tr>
+                    <tr><td class="field-name">status</td><td class="field-type">PollStatus</td><td>Open or closed.</td></tr>
+                    <tr><td class="field-name">created_at</td><td class="field-type">str</td><td>UTC creation time.</td></tr>
+                    <tr><td class="field-name">closed_at</td><td class="field-type">str | None</td><td>UTC closing time.</td></tr>
+                    <tr><td class="field-name">_events <span class="internal-tag">internal</span></td><td class="field-type">list[DomainEvent]</td><td>Pending unpulled events.</td></tr>
+                  </tbody>
+                </table>
+                <p class="method-line">
+                  <code>create()</code>
+                  <code>vote()</code>
+                  <code>close()</code>
+                  <code>pull_events()</code>
+                </p>
+              </div>
+            </article>
+
+            <article class="class-card conclusion" id="conclusion-class">
+              <div class="class-header">
+                <h3>Conclusion</h3>
+                <span class="class-kind">Decision</span>
+              </div>
+              <div class="class-body">
+                <table class="fields">
+                  <thead>
+                    <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td class="field-name">id</td><td class="field-type">str</td><td>Unique conclusion ID.</td></tr>
+                    <tr><td class="field-name">issue_id</td><td class="field-type">str</td><td>Owning issue ID.</td></tr>
+                    <tr><td class="field-name">text</td><td class="field-type">str</td><td>Final textual summary.</td></tr>
+                    <tr><td class="field-name">proposed_by</td><td class="field-type">str</td><td>Proposer member ID.</td></tr>
+                    <tr><td class="field-name">status</td><td class="field-type">ConclusionStatus</td><td>Proposed or confirmed.</td></tr>
+                    <tr><td class="field-name">confirmed_by</td><td class="field-type">set[str]</td><td>Confirming member IDs.</td></tr>
+                    <tr><td class="field-name">created_at</td><td class="field-type">str</td><td>UTC proposal time.</td></tr>
+                    <tr><td class="field-name">confirmed_at</td><td class="field-type">str | None</td><td>UTC confirmation time.</td></tr>
+                    <tr><td class="field-name">_events <span class="internal-tag">internal</span></td><td class="field-type">list[DomainEvent]</td><td>Pending unpulled events.</td></tr>
+                  </tbody>
+                </table>
+                <p class="method-line">
+                  <code>propose()</code>
+                  <code>confirm()</code>
+                  <code>pull_events()</code>
+                </p>
+              </div>
+            </article>
+
+            <article class="class-card activity wide" id="activity-class">
+              <div class="class-header">
+                <h3>Activity</h3>
+                <span class="class-kind">Immutable record</span>
+              </div>
+              <div class="class-body">
+                <table class="fields">
+                  <thead>
+                    <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td class="field-name">id</td><td class="field-type">str</td><td>Unique activity ID.</td></tr>
+                    <tr><td class="field-name">actor_id</td><td class="field-type">str</td><td>Member who caused the operation.</td></tr>
+                    <tr><td class="field-name">event_type</td><td class="field-type">str</td><td>Domain event class name.</td></tr>
+                    <tr><td class="field-name">payload</td><td class="field-type">dict[str, str]</td><td>Event details as text values.</td></tr>
+                    <tr><td class="field-name">occurred_at</td><td class="field-type">str</td><td>UTC event time.</td></tr>
+                  </tbody>
+                </table>
+                <p class="method-line">
+                  <code>from_event()</code>
+                </p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="enums">
+          <h2>Enums</h2>
+          <div class="enum-grid">
+            <div class="enum-card">
+              <h3>CommentType</h3>
+              <div class="chip-list">
+                <span class="chip">proposal</span>
+                <span class="chip">error_report</span>
+                <span class="chip">data_supplement</span>
+                <span class="chip">help_request</span>
+                <span class="chip">clarification_request</span>
+                <span class="chip">question</span>
+                <span class="chip">objection</span>
+                <span class="chip">risk_alert</span>
+                <span class="chip">alternative_proposal</span>
+              </div>
+            </div>
+            <div class="enum-card">
+              <h3>IssuePermission</h3>
+              <div class="chip-list">
+                <span class="chip">view</span>
+                <span class="chip">edit</span>
+                <span class="chip">comment</span>
+                <span class="chip">create_sub_issue</span>
+                <span class="chip">manage_members</span>
+                <span class="chip">vote</span>
+                <span class="chip">manage_polls</span>
+                <span class="chip">propose_conclusion</span>
+                <span class="chip">confirm_conclusion</span>
+                <span class="chip">close</span>
+                <span class="chip">reopen</span>
+              </div>
+            </div>
+            <div class="enum-card">
+              <h3>IssueStatus</h3>
+              <div class="chip-list">
+                <span class="chip">open</span>
+                <span class="chip">concluded</span>
+                <span class="chip">closed</span>
+              </div>
+            </div>
+            <div class="enum-card">
+              <h3>ConclusionStatus and PollStatus</h3>
+              <div class="chip-list">
+                <span class="chip">proposed</span>
+                <span class="chip">confirmed</span>
+                <span class="chip">open</span>
+                <span class="chip">closed</span>
+              </div>
+            </div>
+            <div class="enum-card">
+              <h3>PlatformPermission</h3>
+              <div class="chip-list">
+                <span class="chip">create_meeting</span>
+                <span class="chip">admin</span>
+              </div>
+            </div>
+            <div class="enum-card">
+              <h3>VerificationPurpose</h3>
+              <div class="chip-list">
+                <span class="chip">register</span>
+                <span class="chip">password_reset</span>
+              </div>
+            </div>
+            <div class="enum-card">
+              <h3>JoinRequestStatus</h3>
+              <div class="chip-list">
+                <span class="chip">pending</span>
+                <span class="chip">approved</span>
+                <span class="chip">rejected</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="repositories">
+          <h2>Repository Data Interfaces</h2>
+          <p>
+            Repository interfaces separate business code from CSV files. Each
+            repository supports reads and record saves.
+          </p>
+          <div class="repo-grid">
+            <div class="repo-card">
+              <h3>MemberRepository</h3>
+              <ul class="repo-methods">
+                <li><code>get(member_id) -&gt; Member | None</code></li>
+                <li><code>list() -&gt; list[Member]</code></li>
+                <li><code>save(member) -&gt; None</code></li>
+              </ul>
+            </div>
+            <div class="repo-card">
+              <h3>MeetingRepository</h3>
+              <ul class="repo-methods">
+                <li><code>get(meeting_id) -&gt; Meeting | None</code></li>
+                <li><code>list() -&gt; list[Meeting]</code></li>
+                <li><code>save(meeting) -&gt; None</code></li>
+              </ul>
+            </div>
+            <div class="repo-card">
+              <h3>VerificationCodeRepository</h3>
+              <ul class="repo-methods">
+                <li><code>list() -&gt; list[VerificationCode]</code></li>
+                <li><code>save(code) -&gt; None</code></li>
+              </ul>
+            </div>
+            <div class="repo-card">
+              <h3>IssueRepository</h3>
+              <ul class="repo-methods">
+                <li><code>get(issue_id) -&gt; Issue | None</code></li>
+                <li><code>list() -&gt; list[Issue]</code></li>
+                <li><code>save(issue) -&gt; None</code></li>
+              </ul>
+            </div>
+            <div class="repo-card">
+              <h3>CommentRepository</h3>
+              <ul class="repo-methods">
+                <li><code>get(comment_id) -&gt; Comment | None</code></li>
+                <li><code>list() -&gt; list[Comment]</code></li>
+                <li><code>save(comment) -&gt; None</code></li>
+              </ul>
+            </div>
+            <div class="repo-card">
+              <h3>PollRepository</h3>
+              <ul class="repo-methods">
+                <li><code>get(poll_id) -&gt; Poll | None</code></li>
+                <li><code>list() -&gt; list[Poll]</code></li>
+                <li><code>save(poll) -&gt; None</code></li>
+              </ul>
+            </div>
+            <div class="repo-card">
+              <h3>ConclusionRepository</h3>
+              <ul class="repo-methods">
+                <li><code>get(conclusion_id) -&gt; Conclusion | None</code></li>
+                <li><code>list() -&gt; list[Conclusion]</code></li>
+                <li><code>save(conclusion) -&gt; None</code></li>
+              </ul>
+            </div>
+            <div class="repo-card">
+              <h3>ActivityRepository</h3>
+              <ul class="repo-methods">
+                <li><code>list_for_actor(actor_id) -&gt; list[Activity]</code></li>
+                <li><code>save(activity) -&gt; None</code></li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

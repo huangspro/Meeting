@@ -1,0 +1,643 @@
+<!-- Features: Displays the issue tree, conversation, decisions, and permissions. -->
+{% extends "base.html" %}
+{% from "_issue_tree.html" import render_tree %}
+{% block title %}{{ issue.title }} - 议题会议平台{% endblock %}
+{% block styles %}
+  <link rel="stylesheet"
+        href="{{ url_for('static', filename='css/issue.css') }}">
+{% endblock %}
+{% block main_class %}page-wide{% endblock %}
+{% block content %}
+  <div class="page-breadcrumb">
+    <a href="{{ url_for('index') }}">会议</a>
+    <span>/</span>
+    <span>{{ meeting.title }}</span>
+    <span>/</span>
+    <strong>{{ issue.title }}</strong>
+  </div>
+
+  <section class="card issue-hero">
+    <div class="issue-hero-main">
+      <div class="issue-title-line">
+        <span class="status status-{{ issue.status.value }}">
+          {{ issue_status_labels.get(issue.status.value, issue.status.value) }}
+        </span>
+        <h1>{{ issue.title }}</h1>
+      </div>
+      <p class="issue-description">
+        {{ issue.description or "尚未填写议题描述。" }}
+      </p>
+      {% if parent_issue %}
+        <a class="parent-link"
+           href="{{ url_for('issue_page', issue_id=parent_issue.id) }}">
+          <span aria-hidden="true">&larr;</span>
+          父议题：{{ parent_issue.title }}
+        </a>
+      {% endif %}
+    </div>
+    <div class="issue-stats">
+      <div class="issue-stat">
+        <strong>{{ issue.member_ids|length }}</strong>
+        <span>成员</span>
+      </div>
+      <div class="issue-stat">
+        <strong>{{ issue.child_ids|length }}</strong>
+        <span>子议题</span>
+      </div>
+      <div class="issue-stat">
+        <strong>{{ comment_rows|length }}</strong>
+        <span>消息</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="workspace">
+    <aside class="card workspace-panel tree-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">结构</p>
+          <h2>议题树</h2>
+        </div>
+        <span class="panel-count">{{ issue.child_ids|length }} 个分支</span>
+      </div>
+      <label class="tree-search" for="tree-search">
+        <span class="sr-only">搜索议题</span>
+        <input id="tree-search" type="search"
+               placeholder="搜索当前可见议题" autocomplete="off">
+      </label>
+      <ul class="issue-tree" id="issue-tree">
+        {{ render_tree(tree, issue.id, issue_status_labels) }}
+      </ul>
+    </aside>
+
+    <section class="card workspace-panel chat-panel">
+      <div class="panel-heading chat-heading">
+        <div>
+          <p class="eyebrow">讨论</p>
+          <h2>消息</h2>
+          <span class="muted">{{ comment_rows|length }} 条可见消息</span>
+        </div>
+        <button class="icon-text-button" id="refresh-messages" type="button">
+          <span class="refresh-mark" aria-hidden="true"></span>
+          刷新
+        </button>
+      </div>
+
+      <div class="message-list" id="message-list">
+        {% for request_row in join_request_rows %}
+          <article class="join-request-card" id="join-request-{{ request_row.request.id }}">
+            <div class="avatar" aria-hidden="true">
+              {{ request_row.requester.display_name[:1]|upper }}
+            </div>
+            <div class="join-request-body">
+              <div class="join-request-copy">
+                <span class="request-chip">加入申请</span>
+                <strong>{{ request_row.requester.display_name }}</strong>
+                <p>
+                  申请加入本议题
+                  <time>{{ request_row.request.created_at[:16]|replace("T", " ") }}</time>
+                </p>
+              </div>
+              {% if is_issue_owner %}
+                <div class="join-request-actions">
+                  <form method="post"
+                        action="{{ url_for('join_request_approve', issue_id=issue.id, request_id=request_row.request.id) }}">
+                    <button class="small-button approve-button" type="submit">
+                      同意
+                    </button>
+                  </form>
+                  <form method="post"
+                        action="{{ url_for('join_request_reject', issue_id=issue.id, request_id=request_row.request.id) }}">
+                    <button class="secondary-button small" type="submit">
+                      拒绝
+                    </button>
+                  </form>
+                </div>
+              {% else %}
+                <span class="muted request-waiting">等待议题创建者处理</span>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+
+        {% for request_row in meeting_request_rows %}
+          <article class="join-request-card"
+                   id="meeting-join-request-{{ request_row.request.id }}">
+            <div class="avatar" aria-hidden="true">
+              {{ request_row.requester.display_name[:1]|upper }}
+            </div>
+            <div class="join-request-body">
+              <div class="join-request-copy">
+                <span class="request-chip">会议申请</span>
+                <strong>{{ request_row.requester.display_name }}</strong>
+                <p>
+                  申请进入会议：{{ meeting.title }}
+                  <time>{{ request_row.request.created_at[:16]|replace("T", " ") }}</time>
+                </p>
+              </div>
+              {% if request_row.can_resolve %}
+                <div class="join-request-actions">
+                  <form method="post"
+                        action="{{ url_for('meeting_join_request_approve', meeting_id=meeting.id, request_id=request_row.request.id) }}">
+                    <input type="hidden" name="return_issue_id" value="{{ issue.id }}">
+                    <button class="small-button approve-button" type="submit">
+                      同意
+                    </button>
+                  </form>
+                  <form method="post"
+                        action="{{ url_for('meeting_join_request_reject', meeting_id=meeting.id, request_id=request_row.request.id) }}">
+                    <input type="hidden" name="return_issue_id" value="{{ issue.id }}">
+                    <button class="secondary-button small" type="submit">
+                      拒绝
+                    </button>
+                  </form>
+                </div>
+              {% else %}
+                <span class="muted request-waiting">等待会议创建者处理</span>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+
+        {% if comment_rows %}
+          {% for row in comment_rows %}
+            <article class="message message-type-{{ row.comment.comment_type.value }}{% if row.is_current %} is-current{% endif %}"
+                     id="message-{{ row.comment.id }}">
+              <div class="avatar" aria-hidden="true">
+                {{ row.author.display_name[:1]|upper }}
+              </div>
+              <div class="message-body">
+                <div class="message-meta">
+                  <strong>
+                    {{ row.author.display_name }}
+                    {% if row.is_current %}<span class="you-tag">我</span>{% endif %}
+                  </strong>
+                  <time>{{ row.comment.created_at[:16]|replace("T", " ") }}</time>
+                  {% if row.is_current or is_issue_owner %}
+                    <span class="message-actions">
+                      {% if row.is_current %}
+                        <form method="post"
+                              action="{{ url_for('comment_withdraw', issue_id=issue.id, comment_id=row.comment.id) }}">
+                          <button class="message-action-button" type="submit">
+                            撤回
+                          </button>
+                        </form>
+                      {% endif %}
+                      {% if is_issue_owner %}
+                        <form method="post"
+                              action="{{ url_for('comment_delete', issue_id=issue.id, comment_id=row.comment.id) }}">
+                          <button class="message-action-button danger" type="submit">
+                            删除
+                          </button>
+                        </form>
+                      {% endif %}
+                    </span>
+                  {% endif %}
+                </div>
+                <div class="bubble">
+                  <span class="type-chip">
+                    {{ comment_type_labels.get(row.comment.comment_type.value, row.comment.comment_type.value) }}
+                  </span>
+                  <p>{{ row.comment.text }}</p>
+                  {% if row.comment.attachment_names %}
+                    <div class="attachments">
+                      {% for name in row.comment.attachment_names %}
+                        <span class="attachment-chip">{{ name }}</span>
+                      {% endfor %}
+                    </div>
+                  {% endif %}
+                  {% if row.attachments %}
+                    <div class="attachments message-attachment-links">
+                      {% for attachment in row.attachments %}
+                        <a class="attachment-link"
+                           href="{{ url_for('issue_attachment_view', issue_id=issue.id, attachment_id=attachment.id) }}"
+                           target="_blank" rel="noopener">
+                          <span class="attachment-link-mark" aria-hidden="true">
+                            {{ attachment.original_name.rsplit(".", 1)[-1][:4]|upper if "." in attachment.original_name else "FILE" }}
+                          </span>
+                          <span>{{ attachment.original_name }}</span>
+                        </a>
+                      {% endfor %}
+                    </div>
+                  {% endif %}
+                </div>
+              </div>
+            </article>
+          {% endfor %}
+        {% else %}
+          <div class="empty-state compact">
+            <div class="empty-chat-mark" aria-hidden="true"></div>
+            <h3>开始讨论</h3>
+            <p>当前议题还没有消息。</p>
+          </div>
+        {% endif %}
+      </div>
+
+      {% if issue_open and permission_values.comment %}
+        <form class="composer" method="post"
+              enctype="multipart/form-data"
+              action="{{ url_for('comment_create', issue_id=issue.id) }}">
+          <div class="composer-tools">
+            <select name="comment_type" aria-label="消息类型" required>
+              <option value="">请选择消息类型</option>
+              {% for comment_type in comment_types %}
+                <option value="{{ comment_type.value }}">
+                  {{ comment_type_labels.get(comment_type.value, comment_type.value) }}
+                </option>
+              {% endfor %}
+            </select>
+            <label class="file-picker" for="message-attachments">
+              <span>添加附件</span>
+              <input id="message-attachments" name="attachments"
+                     type="file" multiple>
+              <small>可多选图片、文档或其他文件</small>
+            </label>
+          </div>
+          <div class="composer-entry">
+            <textarea name="text" placeholder="写下清晰、有条理的消息..."
+                      data-autosize required></textarea>
+            <button class="send-button" type="submit">
+              发送 <span aria-hidden="true">&rarr;</span>
+            </button>
+          </div>
+        </form>
+      {% else %}
+        <div class="composer-disabled">
+          只有开放中的议题且具有“发送消息”权限时才能发言。
+        </div>
+      {% endif %}
+    </section>
+
+    <aside class="side-stack">
+      <section class="card workspace-panel side-card attachment-review"
+               id="attachment-review">
+        <div class="attachment-review-heading">
+          <div>
+            <p class="eyebrow">共享文件</p>
+            <h3>文件审阅</h3>
+          </div>
+          <span class="panel-count">{{ attachment_rows|length }} 个附件</span>
+        </div>
+        {% if attachment_rows %}
+          <div class="attachment-review-list">
+            {% for row in attachment_rows %}
+              <article class="attachment-review-item">
+                <a class="attachment-preview"
+                   href="{{ url_for('issue_attachment_view', issue_id=issue.id, attachment_id=row.attachment.id) }}"
+                   target="_blank" rel="noopener"
+                   aria-label="查看 {{ row.attachment.original_name }}">
+                  {% if row.is_image %}
+                    <img src="{{ url_for('issue_attachment_view', issue_id=issue.id, attachment_id=row.attachment.id) }}"
+                         alt="{{ row.attachment.original_name }}" loading="lazy">
+                  {% else %}
+                    <span class="file-type-mark">
+                      {{ row.attachment.original_name.rsplit(".", 1)[-1][:5]|upper if "." in row.attachment.original_name else "FILE" }}
+                    </span>
+                  {% endif %}
+                </a>
+                <div class="attachment-review-copy">
+                  <a href="{{ url_for('issue_attachment_view', issue_id=issue.id, attachment_id=row.attachment.id) }}"
+                     target="_blank" rel="noopener">
+                    {{ row.attachment.original_name }}
+                  </a>
+                  <small>
+                    {{ row.uploader.display_name }} · {{ row.size_label }}
+                  </small>
+                </div>
+                <a class="attachment-download"
+                   href="{{ url_for('issue_attachment_view', issue_id=issue.id, attachment_id=row.attachment.id, download='1') }}">
+                  下载
+                </a>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted attachment-empty">
+            当前议题还没有共享文件。发送消息时可以选择多个图片或文件。
+          </p>
+        {% endif %}
+      </section>
+
+      <section class="card workspace-panel side-card">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">管理</p>
+            <h2>议题操作</h2>
+          </div>
+        </div>
+
+        {% if issue_open and permission_values.edit %}
+          <details class="action-panel">
+            <summary>编辑议题</summary>
+            <form method="post" class="form-stack compact-form"
+                  action="{{ url_for('issue_update_form', issue_id=issue.id) }}">
+              <label for="edit-title">标题</label>
+              <input id="edit-title" name="title"
+                     value="{{ issue.title }}" required>
+              <label for="edit-description">描述</label>
+              <textarea id="edit-description"
+                        name="description">{{ issue.description }}</textarea>
+              <button class="primary-button full" type="submit">
+                保存修改
+              </button>
+            </form>
+          </details>
+        {% endif %}
+
+        {% if issue_open and permission_values.create_sub_issue %}
+          <details class="action-panel">
+            <summary>创建子议题</summary>
+            <form method="post" class="form-stack compact-form"
+                  action="{{ url_for('sub_issue_create', issue_id=issue.id) }}">
+              <label for="child-title">标题</label>
+              <input id="child-title" name="title"
+                     placeholder="例如：预算评审" required>
+              <label for="child-description">描述</label>
+              <textarea id="child-description" name="description"
+                        placeholder="说明这个议题分支的范围。"></textarea>
+              <button class="primary-button full" type="submit">
+                创建子议题
+              </button>
+            </form>
+          </details>
+        {% endif %}
+
+        {% if issue_concluded and permission_values.close %}
+          <form method="post" class="control-form"
+                action="{{ url_for('issue_close', issue_id=issue.id) }}">
+            <button class="primary-button full" type="submit">关闭议题</button>
+          </form>
+        {% endif %}
+
+        {% if not issue_open and permission_values.reopen %}
+          <form method="post" class="control-form"
+                action="{{ url_for('issue_reopen', issue_id=issue.id) }}">
+            <button class="secondary-button full" type="submit">
+              重新打开议题
+            </button>
+          </form>
+        {% endif %}
+
+        {% if not issue_open or not (permission_values.edit or permission_values.create_sub_issue) %}
+          {% if not issue_concluded or not permission_values.close %}
+            {% if issue_open or not permission_values.reopen %}
+              <p class="muted small-copy">
+                当前权限下暂无可用操作。
+              </p>
+            {% endif %}
+          {% endif %}
+        {% endif %}
+      </section>
+
+      <section class="card workspace-panel side-card">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">决策</p>
+            <h2>结论</h2>
+          </div>
+        </div>
+
+        {% if conclusion %}
+          <div class="decision-box status-{{ conclusion.status.value }}">
+            <div class="decision-status">
+              {{ conclusion_status_labels.get(conclusion.status.value, conclusion.status.value) }}
+            </div>
+            <p>{{ conclusion.text }}</p>
+            {% if conclusion_proposer %}
+              <small>提议人：{{ conclusion_proposer.display_name }}</small>
+            {% endif %}
+            {% if confirmed_members %}
+              <small>
+                确认人：
+                {% for member in confirmed_members %}
+                  {{ member.display_name }}{% if not loop.last %}, {% endif %}
+                {% endfor %}
+              </small>
+            {% endif %}
+          </div>
+          {% if can_confirm_conclusion %}
+            <form method="post"
+                  action="{{ url_for('conclusion_confirm', issue_id=issue.id, conclusion_id=conclusion.id) }}">
+              <button class="primary-button full" type="submit">
+                确认结论
+              </button>
+            </form>
+          {% endif %}
+        {% else %}
+          <p class="muted small-copy">
+            当前议题尚未提议结论。
+          </p>
+        {% endif %}
+
+        {% if issue_open and is_issue_owner %}
+          <details class="action-panel">
+            <summary>
+              {% if conclusion %}更换结论{% else %}提议结论{% endif %}
+            </summary>
+            <form method="post" class="form-stack compact-form"
+                  action="{{ url_for('conclusion_propose', issue_id=issue.id) }}">
+              <label for="conclusion-text">最终结论</label>
+              <textarea id="conclusion-text" name="text"
+                        placeholder="清晰描述最终决定。" required></textarea>
+              <button class="primary-button full" type="submit">
+                提议结论
+              </button>
+            </form>
+          </details>
+        {% endif %}
+      </section>
+
+      <section class="card workspace-panel side-card">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">收集意见</p>
+            <h2>投票</h2>
+          </div>
+        </div>
+
+        <div class="poll-list" id="poll-list">
+          {% if poll_rows %}
+            {% for poll_row in poll_rows %}
+              <article class="poll-box">
+                <div class="poll-heading">
+                  <strong>{{ poll_row.poll.question }}</strong>
+                  <span class="mini-status status-{{ poll_row.poll.status.value }}">
+                    {{ poll_status_labels.get(poll_row.poll.status.value, poll_row.poll.status.value) }}
+                  </span>
+                </div>
+                {% for option in poll_row.options %}
+                  {% set width = (option.count * 100 / poll_row.total_votes) if poll_row.total_votes else 0 %}
+                  <div class="poll-option">
+                    <div class="poll-option-label">
+                      <span>{{ option.text }}</span>
+                      <strong>{{ option.count }}</strong>
+                    </div>
+                    <div class="poll-track">
+                      <div class="poll-fill" style="width: {{ width }}%"></div>
+                    </div>
+                  </div>
+                {% endfor %}
+                {% if issue_open and permission_values.vote and poll_row.poll.status.value == "open" and not poll_row.has_voted %}
+                  <form method="post" class="poll-vote-form"
+                        action="{{ url_for('poll_vote', issue_id=issue.id, poll_id=poll_row.poll.id) }}">
+                    <select name="option_id" required>
+                      <option value="">请选择选项</option>
+                      {% for option in poll_row.options %}
+                        <option value="{{ option.id }}">{{ option.text }}</option>
+                      {% endfor %}
+                    </select>
+                    <button class="small-button" type="submit">投票</button>
+                  </form>
+                {% endif %}
+                {% if issue_open and permission_values.manage_polls and poll_row.poll.status.value == "open" %}
+                  <form method="post" class="poll-close-form"
+                        action="{{ url_for('poll_close', issue_id=issue.id, poll_id=poll_row.poll.id) }}">
+                    <button class="secondary-button small" type="submit">
+                      结束投票
+                    </button>
+                  </form>
+                {% endif %}
+                {% if is_issue_owner %}
+                  <form method="post" class="poll-delete-form"
+                        action="{{ url_for('poll_delete', issue_id=issue.id, poll_id=poll_row.poll.id) }}">
+                    <button class="text-danger" type="submit">删除投票</button>
+                  </form>
+                {% endif %}
+              </article>
+            {% endfor %}
+          {% else %}
+            <p class="muted small-copy">尚未创建投票。</p>
+          {% endif %}
+        </div>
+
+        {% if issue_open and permission_values.manage_polls %}
+          <details class="action-panel">
+            <summary>创建投票</summary>
+            <form method="post" class="form-stack compact-form"
+                  action="{{ url_for('poll_create', issue_id=issue.id) }}">
+              <label for="poll-question">问题</label>
+              <input id="poll-question" name="question"
+                     placeholder="请填写需要表决的问题" required>
+              <label for="poll-options">选项（每行一个）</label>
+              <textarea id="poll-options" name="options"
+                        placeholder="选项 A&#10;选项 B" required></textarea>
+              <button class="primary-button full" type="submit">
+                创建投票
+              </button>
+            </form>
+          </details>
+        {% endif %}
+      </section>
+
+      <section class="card workspace-panel side-card">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">权限</p>
+            <h2>成员与权限</h2>
+          </div>
+        </div>
+
+        {% for member_row in issue_member_rows %}
+          {% if is_issue_owner and issue_open %}
+            <details class="permission-box">
+              <summary>
+                <span class="member-summary">
+                  <span class="mini-avatar">
+                    {{ member_row.member.display_name[:1]|upper }}
+                  </span>
+                  <span>
+                    <strong>{{ member_row.member.display_name }}</strong>
+                    <small>@{{ member_row.member.username }}</small>
+                  </span>
+                </span>
+              </summary>
+              <form method="post" class="form-stack compact-form"
+                    action="{{ url_for('issue_member_save', issue_id=issue.id) }}">
+                <input type="hidden" name="member_id"
+                       value="{{ member_row.member.id }}">
+                <div class="permission-grid">
+                  {% for permission in issue_permissions %}
+                    <label class="checkbox-label">
+                      <input type="checkbox" name="permissions"
+                             value="{{ permission.value }}"
+                             {% if permission in member_row.permissions %}checked{% endif %}>
+                      <span>{{ issue_permission_labels.get(permission.value, permission.value) }}</span>
+                    </label>
+                  {% endfor %}
+                </div>
+                <button class="primary-button full" type="submit">
+                  保存权限
+                </button>
+              </form>
+            </details>
+          {% else %}
+            <div class="member-read-row">
+              <span class="mini-avatar">
+                {{ member_row.member.display_name[:1]|upper }}
+              </span>
+              <span>
+                <strong>{{ member_row.member.display_name }}</strong>
+                <small>@{{ member_row.member.username }}</small>
+              </span>
+            </div>
+          {% endif %}
+          {% if is_issue_owner and member_row.member.id != issue.created_by %}
+            <form method="post" class="remove-member-form"
+                  action="{{ url_for('issue_member_remove', issue_id=issue.id, member_id=member_row.member.id) }}">
+              <button class="text-danger" type="submit">移除成员</button>
+            </form>
+          {% endif %}
+        {% endfor %}
+
+        {% if is_issue_owner and issue_open and meeting_members %}
+          <details class="action-panel">
+            <summary>添加或设置会议成员</summary>
+            <form method="post" class="form-stack compact-form"
+                  action="{{ url_for('issue_member_save', issue_id=issue.id) }}">
+              <label for="issue-member-id">会议成员</label>
+              <select id="issue-member-id" name="member_id" required>
+                {% for member in meeting_members %}
+                  <option value="{{ member.id }}">
+                    {{ member.display_name }} ({{ member.username }})
+                  </option>
+                {% endfor %}
+              </select>
+              <div class="permission-grid">
+                {% for permission in issue_permissions %}
+                  <label class="checkbox-label">
+                    <input type="checkbox" name="permissions"
+                           value="{{ permission.value }}"
+                           {% if permission.value in ["view", "comment", "vote", "propose_conclusion", "confirm_conclusion"] %}checked{% endif %}>
+                    <span>{{ issue_permission_labels.get(permission.value, permission.value) }}</span>
+                  </label>
+                {% endfor %}
+              </div>
+              <button class="primary-button full" type="submit">
+                保存成员
+              </button>
+            </form>
+          </details>
+        {% endif %}
+
+        {% if can_manage_meeting and is_issue_owner and issue_open %}
+          <details class="action-panel">
+            <summary>按用户名添加成员到当前议题</summary>
+            <form method="post" class="form-stack compact-form"
+                  action="{{ url_for('meeting_member_add', meeting_id=meeting.id) }}">
+              <input type="hidden" name="return_issue_id" value="{{ issue.id }}">
+              <label for="meeting-username">用户名</label>
+              <input id="meeting-username" name="username"
+                     placeholder="请输入用户名" required>
+              <button class="secondary-button full" type="submit">
+                添加成员
+              </button>
+            </form>
+          </details>
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/issue.js') }}" defer></script>
+{% endblock %}

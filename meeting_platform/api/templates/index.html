@@ -1,0 +1,224 @@
+<!-- Features: Lists meetings in a polished dashboard layout. -->
+{% extends "base.html" %}
+{% block title %}会议 - 议题会议平台{% endblock %}
+{% block main_class %}page-medium{% endblock %}
+{% block content %}
+  <section class="hero-panel">
+    <div>
+      <p class="eyebrow">工作台</p>
+      <h1>我的会议</h1>
+      <p>
+        当前登录：<strong>{{ member.display_name }}</strong>
+        <span class="muted">({{ member.username }})</span>.
+        选择一个会议并进入它的根议题。
+      </p>
+    </div>
+    <a class="button-link large" href="{{ url_for('meeting_new_page') }}">
+      创建会议 <span aria-hidden="true">&rarr;</span>
+    </a>
+  </section>
+
+  <section class="card meeting-search-panel">
+    <div>
+      <p class="eyebrow">查找会议</p>
+      <h2>按会议名称或 ID 搜索</h2>
+    </div>
+    <form class="meeting-search-form" method="get"
+          action="{{ url_for('index') }}">
+      <input name="q" type="search" value="{{ search_query }}"
+             placeholder="输入会议名称或会议 ID" required>
+      <button class="primary-button" type="submit">搜索</button>
+    </form>
+  </section>
+
+  {% if request_views %}
+    <section class="card meeting-request-board">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">成员申请</p>
+          <h2>请求进入会议</h2>
+          <p class="muted">{{ request_views|length }} 条待处理申请</p>
+        </div>
+      </div>
+      <div class="meeting-request-list">
+        {% for row in request_views %}
+          <article class="meeting-request-item">
+            <div>
+              <strong>{{ row.requester.display_name }}</strong>
+              <span class="muted">@{{ row.requester.username }}</span>
+              <p>
+                申请进入 <strong>{{ row.meeting.title }}</strong>
+                <time>{{ row.request.created_at[:16]|replace("T", " ") }}</time>
+              </p>
+            </div>
+            <div class="meeting-request-actions">
+              <form method="post"
+                    action="{{ url_for('meeting_join_request_approve', meeting_id=row.meeting.id, request_id=row.request.id) }}">
+                <button class="primary-button small" type="submit">同意</button>
+              </form>
+              <form method="post"
+                    action="{{ url_for('meeting_join_request_reject', meeting_id=row.meeting.id, request_id=row.request.id) }}">
+                <button class="secondary-button small" type="submit">拒绝</button>
+              </form>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if search_query %}
+    <div class="section-heading">
+      <div>
+        <h2>搜索结果</h2>
+        <p class="muted">“{{ search_query }}” 找到 {{ search_views|length }} 个会议</p>
+      </div>
+    </div>
+    {% if search_views %}
+      <div class="meeting-grid meeting-search-results">
+        {% for item in search_views %}
+          <article class="meeting-card">
+            <div class="meeting-card-accent"></div>
+            <div class="meeting-card-header">
+              <span class="meeting-date">{{ item.meeting.scheduled_start }}</span>
+              {% if item.is_member %}
+                <span class="status status-open">已加入</span>
+              {% elif item.request and item.request.status.value == "pending" %}
+                <span class="status status-concluded">等待批准</span>
+              {% else %}
+                <span class="status status-closed">未加入</span>
+              {% endif %}
+            </div>
+            <h3>{{ item.meeting.title }}</h3>
+            <p class="meeting-description">
+              {{ item.meeting.description or "尚未填写会议描述。" }}
+            </p>
+            <div class="meeting-facts">
+              <div>
+                <span>创建者</span>
+                <strong>{{ item.owner.display_name }}</strong>
+              </div>
+              <div>
+                <span>会议 ID</span>
+                <strong class="meeting-id">{{ item.meeting.id }}</strong>
+              </div>
+            </div>
+            <div class="meeting-card-footer">
+              {% if item.is_member and item.root_visible %}
+                <a class="button-link full"
+                   href="{{ url_for('issue_page', issue_id=item.meeting.root_issue_id) }}">
+                  进入会议工作区 <span aria-hidden="true">&rarr;</span>
+                </a>
+              {% elif item.is_member %}
+                <a class="secondary-button full"
+                   href="{{ url_for('issue_join_page', issue_id=item.meeting.root_issue_id) }}">
+                  申请进入根议题 <span aria-hidden="true">&rarr;</span>
+                </a>
+              {% elif item.request and item.request.status.value == "pending" %}
+                <span class="access-note">
+                  申请已提交，等待会议创建者处理。
+                </span>
+              {% else %}
+                <form method="post"
+                      action="{{ url_for('meeting_join_request_create', meeting_id=item.meeting.id) }}">
+                  <button class="primary-button full" type="submit">
+                    申请进入会议
+                  </button>
+                </form>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <section class="card empty-state">
+        <h2>未找到会议</h2>
+        <p>请检查会议名称或 ID 后重新搜索。</p>
+      </section>
+    {% endif %}
+  {% endif %}
+
+  <div class="section-heading">
+    <div>
+      <h2>会议列表</h2>
+      <p class="muted">{{ meeting_views|length }} 个可访问会议</p>
+    </div>
+  </div>
+
+  {% if meeting_views %}
+    <div class="meeting-grid">
+      {% for item in meeting_views %}
+        <article class="meeting-card">
+          <div class="meeting-card-accent"></div>
+          <div class="meeting-card-header">
+            <span class="meeting-date">{{ item.meeting.scheduled_start }}</span>
+            {% if item.root_visible %}
+              <span class="status status-open">根议题可访问</span>
+            {% else %}
+              <span class="status status-closed">需要权限</span>
+            {% endif %}
+          </div>
+          <h3>{{ item.meeting.title }}</h3>
+          <p class="meeting-description">
+            {{ item.meeting.description or "尚未填写会议描述。" }}
+          </p>
+          <div class="meeting-facts">
+            <div>
+              <span>地点</span>
+              <strong>{{ item.meeting.location or "未设置" }}</strong>
+            </div>
+            <div>
+              <span>时长</span>
+              <strong>{{ item.meeting.duration_minutes }} 分钟</strong>
+            </div>
+          </div>
+          {% if item.is_owner %}
+            <details class="meeting-owner-tools">
+              <summary>添加成员</summary>
+              <form class="meeting-owner-form" method="post"
+                    action="{{ url_for('meeting_member_add', meeting_id=item.meeting.id) }}">
+                <label for="member-{{ item.meeting.id }}">用户名</label>
+                <div class="meeting-inline-form">
+                  <input id="member-{{ item.meeting.id }}" name="username"
+                         placeholder="输入用户名" required>
+                  <button class="small-button" type="submit">添加一人</button>
+                </div>
+              </form>
+              <form class="meeting-owner-form" method="post"
+                    action="{{ url_for('meeting_member_batch_add', meeting_id=item.meeting.id) }}">
+                <label for="members-{{ item.meeting.id }}">批量用户名</label>
+                <textarea id="members-{{ item.meeting.id }}" name="usernames"
+                          placeholder="可用逗号或换行分隔" required></textarea>
+                <button class="secondary-button small" type="submit">
+                  批量添加
+                </button>
+              </form>
+            </details>
+          {% endif %}
+          <div class="meeting-card-footer">
+            {% if item.root_visible %}
+              <a class="button-link full"
+                 href="{{ url_for('issue_page', issue_id=item.meeting.root_issue_id) }}">
+                进入议题工作区 <span aria-hidden="true">&rarr;</span>
+              </a>
+            {% else %}
+              <a class="secondary-button full"
+                 href="{{ url_for('issue_join_page', issue_id=item.meeting.root_issue_id) }}">
+                申请加入根议题 <span aria-hidden="true">&rarr;</span>
+              </a>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <section class="empty-state card">
+      <div class="empty-symbol" aria-hidden="true">+</div>
+      <h2>暂无会议</h2>
+      <p>创建会议后，系统会自动建立根议题和讨论空间。</p>
+      <a class="button-link" href="{{ url_for('meeting_new_page') }}">
+        创建第一个会议
+      </a>
+    </section>
+  {% endif %}
+{% endblock %}

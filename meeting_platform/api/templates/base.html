@@ -1,0 +1,71 @@
+<!-- Features: Provides the shared header, navigation, alerts, and page frame. -->
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}议题会议平台{% endblock %}</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/app.css') }}">
+    {% block styles %}{% endblock %}
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="topbar">
+        <a class="brand" href="{{ url_for('index') }}">
+          <span class="brand-mark" aria-hidden="true">议</span>
+          <span class="brand-text">
+            <strong>议题会议</strong>
+            <small>结构化决策协作</small>
+          </span>
+        </a>
+
+        {% if session.get("member_id") %}
+          <button class="nav-toggle" id="nav-toggle" type="button"
+                  aria-controls="primary-nav" aria-expanded="false">
+            菜单
+          </button>
+          <nav class="topnav" id="primary-nav" aria-label="主导航">
+            <a class="nav-link{% if request.endpoint == 'index' %} is-active{% endif %}"
+               href="{{ url_for('index') }}">会议</a>
+            <a class="nav-link{% if request.endpoint in ['meeting_new_page', 'meeting_new_form'] %} is-active{% endif %}"
+               href="{{ url_for('meeting_new_page') }}">新建会议</a>
+            <a class="nav-link{% if request.endpoint in ['change_password_page', 'change_password_form'] %} is-active{% endif %}"
+               href="{{ url_for('change_password_page') }}">修改密码</a>
+            <form method="post" action="{{ url_for('logout_form') }}">
+              <button class="nav-link nav-button" type="submit">退出登录</button>
+            </form>
+          </nav>
+        {% else %}
+          <nav class="topnav topnav-public" aria-label="账号导航">
+            <a class="nav-link{% if request.endpoint == 'login_page' %} is-active{% endif %}"
+               href="{{ url_for('login_page') }}">登录</a>
+            <a class="button-link compact" href="{{ url_for('register_page') }}">
+              注册账号
+            </a>
+          </nav>
+        {% endif %}
+      </div>
+    </header>
+
+    <main class="{% block main_class %}page-narrow{% endblock %}">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack" aria-live="polite">
+            {% for category, message in messages %}
+              <div class="flash flash-{{ category }}" role="alert">
+                <span>{{ message }}</span>
+                <button class="flash-close" type="button"
+                        aria-label="关闭提示">&times;</button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+    {% block scripts %}{% endblock %}
+  </body>
+</html>
