@@ -260,7 +260,6 @@ docker-compose.override.yml
 # ==================================================
 
 site/
-docs/_build/
 *.pdf
 *.html
 
