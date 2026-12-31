@@ -101,5 +101,5 @@ class SmtpEmailSender(EmailSender):
             ) from error
         except (OSError, smtplib.SMTPException) as error:
             raise EmailDeliveryError(
-                f"SMTP 发送失败：{type(error).__name__}"
+                f"SMTP 发送失败：{type(error).__name__}: {error}"
             ) from error
