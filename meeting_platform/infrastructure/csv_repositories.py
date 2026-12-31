@@ -14,12 +14,12 @@ from meeting_platform.infrastructure.csv_discussions import (
     CsvPollRepository,
 )
 from meeting_platform.infrastructure.csv_issue import CsvIssueRepository
+from meeting_platform.infrastructure.csv_meeting_requests import (
+    CsvMeetingJoinRequestRepository,
+)
 from meeting_platform.infrastructure.csv_member_meeting import (
     CsvMeetingRepository,
     CsvMemberRepository,
-)
-from meeting_platform.infrastructure.csv_meeting_requests import (
-    CsvMeetingJoinRequestRepository,
 )
 from meeting_platform.infrastructure.csv_memberships import CsvJoinRequestRepository
 from meeting_platform.infrastructure.csv_table import CsvTable

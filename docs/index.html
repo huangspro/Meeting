@@ -470,7 +470,6 @@
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -r requirements.txt
-export MEETING_SECRET_KEY="development-secret"
 export MEETING_SMTP_HOST="smtp.example.com"
 export MEETING_SMTP_PORT="587"
 export MEETING_SMTP_USERNAME="your-smtp-username"
@@ -481,7 +480,9 @@ python3 run.py</code></pre>
           <p>
             Open <code>http://127.0.0.1:5000</code> after the server starts.
             <code>MEETING_SMTP_SECURITY</code> accepts <code>starttls</code>,
-            <code>ssl</code>, or <code>none</code>.
+            <code>ssl</code>, or <code>none</code>. When omitted, port 465 uses
+            SSL and other ports use STARTTLS. Export SMTP settings before
+            starting the server.
           </p>
         </section>
 

@@ -81,7 +81,7 @@ def create_app(
         SMTP_USERNAME=os.environ.get("MEETING_SMTP_USERNAME", ""),
         SMTP_PASSWORD=os.environ.get("MEETING_SMTP_PASSWORD", ""),
         SMTP_FROM=os.environ.get("MEETING_SMTP_FROM", ""),
-        SMTP_SECURITY=os.environ.get("MEETING_SMTP_SECURITY", "starttls"),
+        SMTP_SECURITY=os.environ.get("MEETING_SMTP_SECURITY", ""),
     )
     if test_config is not None:
         app.config.update(test_config)

@@ -214,6 +214,7 @@ class WebInterfaceTests(unittest.TestCase):
             self.assertIn("refreshDynamicContent", script_text)
             self.assertIn('cache: "no-store"', script_text)
             self.assertIn("}, 5000);", script_text)
+            issue_script.close()
 
             child_response: Response = client.post(
                 f"/issues/{root_id}/sub-issues",

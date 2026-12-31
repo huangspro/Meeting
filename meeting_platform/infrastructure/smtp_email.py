@@ -3,6 +3,7 @@
 """SMTP email sender."""
 
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 from meeting_platform.application.ports import EmailSender
@@ -27,8 +28,11 @@ class SmtpEmailSender(EmailSender):
         self._port: int = port
         self._username: str = username.strip()
         self._password: str = password
-        self._sender: str = sender.strip()
-        self._security: str = security.strip().lower() or "starttls"
+        self._sender: str = sender.strip() or self._username
+        self._security: str = security.strip().lower()
+        # Match the standard provider behavior when security is not explicit.
+        if not self._security:
+            self._security = "ssl" if port == 465 else "starttls"
 
     def send(self, to: str, subject: str, body: str) -> None:
         """Sends one plain-text email.
@@ -37,8 +41,21 @@ class SmtpEmailSender(EmailSender):
             sender.send("alice@example.com", "Code", "Your code is 123456")
         """
 
-        if not self._host or not self._sender:
-            raise EmailDeliveryError("SMTP 尚未配置，请设置环境变量。")
+        missing: list[str] = []
+        if not self._host:
+            missing.append("MEETING_SMTP_HOST")
+        if not self._sender:
+            missing.append("MEETING_SMTP_FROM")
+        if self._username and not self._password:
+            missing.append("MEETING_SMTP_PASSWORD")
+        if self._password and not self._username:
+            missing.append("MEETING_SMTP_USERNAME")
+        if missing:
+            raise EmailDeliveryError("SMTP 配置缺少：" + "、".join(missing))
+        if "@" not in self._sender:
+            raise EmailDeliveryError("MEETING_SMTP_FROM 邮箱格式无效。")
+        if self._port < 1 or self._port > 65535:
+            raise EmailDeliveryError("MEETING_SMTP_PORT 必须在 1-65535 之间。")
         if self._security not in {"starttls", "ssl", "none"}:
             raise EmailDeliveryError("SMTP_SECURITY 配置无效。")
         # Build a plain-text message from the environment-backed sender.
@@ -66,5 +83,23 @@ class SmtpEmailSender(EmailSender):
                     server.login(self._username, self._password)
                 server.send_message(message)
         # Convert delivery failures into a user-facing domain error.
+        except smtplib.SMTPAuthenticationError as error:
+            raise EmailDeliveryError(
+                "SMTP 登录失败，请检查用户名和密码或邮箱授权码。"
+            ) from error
+        except ssl.SSLError as error:
+            raise EmailDeliveryError(
+                "SMTP SSL 连接失败，请检查端口和 MEETING_SMTP_SECURITY。"
+            ) from error
+        except TimeoutError as error:
+            raise EmailDeliveryError(
+                "SMTP 连接超时，请检查服务器地址、端口和网络。"
+            ) from error
+        except smtplib.SMTPConnectError as error:
+            raise EmailDeliveryError(
+                "无法连接 SMTP 服务器，请检查服务器地址和端口。"
+            ) from error
         except (OSError, smtplib.SMTPException) as error:
-            raise EmailDeliveryError("验证码邮件发送失败，请稍后再试。") from error
+            raise EmailDeliveryError(
+                f"SMTP 发送失败：{type(error).__name__}"
+            ) from error

@@ -140,7 +140,6 @@ cd /home/hhy/hhy-data/Python/Meeting
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -r requirements.txt
-export MEETING_SECRET_KEY="development-secret"
 export MEETING_SMTP_HOST="smtp.example.com"
 export MEETING_SMTP_PORT="587"
 export MEETING_SMTP_USERNAME="your-smtp-username"
@@ -153,6 +152,8 @@ python3 run.py
 Open `http://127.0.0.1:5000` in a browser.
 
 `MEETING_SMTP_SECURITY` accepts `starttls`, `ssl`, or `none`. Use `ssl` for SMTP over SSL, `starttls` for TLS upgrade, and `none` only for trusted local mail services.
+
+When `MEETING_SMTP_SECURITY` is omitted, port `465` uses `ssl` and other ports use `starttls`. `MEETING_SMTP_FROM` is optional when `MEETING_SMTP_USERNAME` is already a valid sender email. Export the SMTP settings before starting the server, and restart the server after changing them.
 
 
 ## Data Storage
