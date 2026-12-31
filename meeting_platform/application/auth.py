@@ -5,7 +5,9 @@
 from meeting_platform.application.access import require_member
 from meeting_platform.application.dispatcher import EventDispatcher
 from meeting_platform.application.ports import PasswordHasher
+from meeting_platform.application.verification import VerificationCodeService
 from meeting_platform.domain.entities import Activity, Member
+from meeting_platform.domain.enums import VerificationPurpose
 from meeting_platform.domain.errors import (
     AuthenticationError,
     NotFoundError,
@@ -27,6 +29,7 @@ class AuthService:
         activities: ActivityRepository,
         hasher: PasswordHasher,
         dispatcher: EventDispatcher,
+        verification: VerificationCodeService | None = None,
     ) -> None:
         """Stores authentication dependencies."""
 
@@ -34,6 +37,7 @@ class AuthService:
         self._activities: ActivityRepository = activities
         self._hasher: PasswordHasher = hasher
         self._dispatcher: EventDispatcher = dispatcher
+        self._verification: VerificationCodeService | None = verification
 
     def register(
         self,
@@ -54,16 +58,7 @@ class AuthService:
         clean_name: str = display_name.strip()
         clean_email: str = email.strip().lower()
         self._validate_registration(clean_username, clean_name, clean_email, password)
-        existing_members: list[Member] = self._members.list()
-        username_taken: bool = any(
-            item.username.casefold() == clean_username.casefold()
-            for item in existing_members
-        )
-        email_taken: bool = any(
-            item.email.casefold() == clean_email.casefold() for item in existing_members
-        )
-        if username_taken or email_taken:
-            raise ValidationError("用户名或邮箱已被注册。")
+        self._ensure_registration_available(clean_username, clean_email)
 
         password_hash: str = self._hasher.hash(password)
         member: Member = Member.create(
@@ -72,6 +67,102 @@ class AuthService:
         self._members.save(member)
         events: list[DomainEvent] = member.pull_events()
         self._dispatcher.dispatch(events)
+        return member
+
+    def prepare_registration(
+        self,
+        username: str,
+        display_name: str,
+        email: str,
+        password: str,
+    ) -> str:
+        """Validates registration details, sends a code, and returns a hash."""
+
+        clean_username: str = username.strip().lower()
+        clean_name: str = display_name.strip()
+        clean_email: str = email.strip().lower()
+        self._validate_registration(clean_username, clean_name, clean_email, password)
+        self._ensure_registration_available(clean_username, clean_email)
+        password_hash: str = self._hasher.hash(password)
+        self._require_verification().send_code(
+            clean_email, VerificationPurpose.REGISTER
+        )
+        return password_hash
+
+    def complete_registration(
+        self,
+        username: str,
+        display_name: str,
+        email: str,
+        password_hash: str,
+        code: str,
+    ) -> Member:
+        """Verifies the email code and creates the account."""
+
+        clean_username: str = username.strip().lower()
+        clean_name: str = display_name.strip()
+        clean_email: str = email.strip().lower()
+        self._validate_profile(clean_username, clean_name, clean_email)
+        self._ensure_registration_available(clean_username, clean_email)
+        self._require_verification().verify_code(
+            clean_email, VerificationPurpose.REGISTER, code
+        )
+        member: Member = Member.create(
+            clean_username, clean_name, clean_email, password_hash
+        )
+        self._members.save(member)
+        self._dispatcher.dispatch(member.pull_events())
+        return member
+
+    def request_password_reset(self, email: str) -> None:
+        """Sends a password reset code to a registered email address."""
+
+        member: Member = self._find_by_email(email)
+        self._require_verification().send_code(
+            member.email, VerificationPurpose.PASSWORD_RESET
+        )
+
+    def resend_code(self, email: str, purpose: VerificationPurpose) -> None:
+        """Sends another code after the one-minute resend delay."""
+
+        clean_email: str = email.strip().lower()
+        if purpose is VerificationPurpose.PASSWORD_RESET:
+            self._find_by_email(clean_email)
+        self._require_verification().send_code(clean_email, purpose)
+
+    def reset_password(
+        self,
+        email: str,
+        code: str,
+        new_password: str,
+    ) -> Member:
+        """Verifies a reset code and stores a new password."""
+
+        self._validate_new_password(new_password)
+        member: Member = self._find_by_email(email)
+        self._require_verification().verify_code(
+            member.email, VerificationPurpose.PASSWORD_RESET, code
+        )
+        member.change_password(self._hasher.hash(new_password))
+        self._members.save(member)
+        self._dispatcher.dispatch(member.pull_events())
+        return member
+
+    def change_password(
+        self,
+        member_id: str,
+        current_password: str,
+        new_password: str,
+    ) -> Member:
+        """Changes a signed-in member's password after checking the old one."""
+
+        member: Member = require_member(self._members, member_id)
+        if not self._hasher.verify(current_password, member.password_hash):
+            raise AuthenticationError("当前密码错误。")
+        self._validate_new_password(new_password)
+        member.change_password(self._hasher.hash(new_password))
+        self._members.save(member)
+        self._dispatcher.dispatch(member.pull_events())
         return member
 
     def login(self, username: str, password: str) -> Member:
@@ -121,6 +212,11 @@ class AuthService:
                 return member
         raise NotFoundError("未找到该用户名对应的成员。")
 
+    def find_by_email(self, email: str) -> Member:
+        """Returns the member with a matching email address."""
+
+        return self._find_by_email(email)
+
     def list_activities(self, member_id: str) -> list[Activity]:
         """Returns activity history for a member."""
 
@@ -132,13 +228,55 @@ class AuthService:
     ) -> None:
         """Checks basic account field rules."""
 
+        AuthService._validate_profile(username, display_name, email)
+        if len(password) < 8:
+            raise ValidationError("密码至少需要 8 个字符。")
+
+    @staticmethod
+    def _validate_profile(username: str, display_name: str, email: str) -> None:
+        """Checks registration fields other than the plain password."""
+
         compact_username: str = username.replace("_", "")
         valid_username: bool = 3 <= len(username) <= 32 and compact_username.isalnum()
         if not valid_username:
             raise ValidationError("用户名需为 3-32 个字母、数字或下划线。")
         if not display_name or len(display_name) > 80:
             raise ValidationError("显示名称长度需为 1-80 个字符。")
-        if "@" not in email or len(email) > 254:
+        no_whitespace: bool = not any(character.isspace() for character in email)
+        if email.count("@") != 1 or not no_whitespace or len(email) > 254:
             raise ValidationError("请输入有效的邮箱地址。")
+
+    @staticmethod
+    def _validate_new_password(password: str) -> None:
+        """Checks the minimum password rule."""
+
         if len(password) < 8:
             raise ValidationError("密码至少需要 8 个字符。")
+
+    def _ensure_registration_available(self, username: str, email: str) -> None:
+        """Rejects a username or email already used by another account."""
+
+        existing_members: list[Member] = self._members.list()
+        taken: bool = any(
+            member.username.casefold() == username.casefold()
+            or member.email.casefold() == email.casefold()
+            for member in existing_members
+        )
+        if taken:
+            raise ValidationError("用户名或邮箱已被注册。")
+
+    def _find_by_email(self, email: str) -> Member:
+        """Returns a member by normalized email address."""
+
+        clean_email: str = email.strip().casefold()
+        for member in self._members.list():
+            if member.email.casefold() == clean_email:
+                return member
+        raise NotFoundError("未找到该邮箱对应的成员。")
+
+    def _require_verification(self) -> VerificationCodeService:
+        """Returns the configured verification code service."""
+
+        if self._verification is None:
+            raise RuntimeError("邮箱验证码服务尚未配置。")
+        return self._verification

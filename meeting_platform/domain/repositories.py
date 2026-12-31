@@ -12,8 +12,10 @@ from meeting_platform.domain.entities import (
     Issue,
     JoinRequest,
     Meeting,
+    MeetingJoinRequest,
     Member,
     Poll,
+    VerificationCode,
 )
 
 
@@ -33,6 +35,18 @@ class MemberRepository(ABC):
         """Creates or updates a member."""
 
 
+class VerificationCodeRepository(ABC):
+    """Stores emailed one-time verification codes."""
+
+    @abstractmethod
+    def list(self) -> list[VerificationCode]:
+        """Returns all verification codes."""
+
+    @abstractmethod
+    def save(self, code: VerificationCode) -> None:
+        """Creates or updates a verification code."""
+
+
 class MeetingRepository(ABC):
     """Stores meetings."""
 
@@ -47,6 +61,22 @@ class MeetingRepository(ABC):
     @abstractmethod
     def save(self, meeting: Meeting) -> None:
         """Creates or updates a meeting."""
+
+
+class MeetingJoinRequestRepository(ABC):
+    """Stores requests from members to enter meetings."""
+
+    @abstractmethod
+    def get(self, request_id: str) -> MeetingJoinRequest | None:
+        """Returns a meeting request by id."""
+
+    @abstractmethod
+    def list(self) -> list[MeetingJoinRequest]:
+        """Returns all meeting requests."""
+
+    @abstractmethod
+    def save(self, request: MeetingJoinRequest) -> None:
+        """Creates or updates a meeting request."""
 
 
 class IssueRepository(ABC):

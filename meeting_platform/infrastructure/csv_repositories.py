@@ -18,8 +18,14 @@ from meeting_platform.infrastructure.csv_member_meeting import (
     CsvMeetingRepository,
     CsvMemberRepository,
 )
+from meeting_platform.infrastructure.csv_meeting_requests import (
+    CsvMeetingJoinRequestRepository,
+)
 from meeting_platform.infrastructure.csv_memberships import CsvJoinRequestRepository
 from meeting_platform.infrastructure.csv_table import CsvTable
+from meeting_platform.infrastructure.csv_verification import (
+    CsvVerificationCodeRepository,
+)
 
 
 class CsvStorage:
@@ -27,6 +33,7 @@ class CsvStorage:
 
     members: CsvMemberRepository
     meetings: CsvMeetingRepository
+    meeting_join_requests: CsvMeetingJoinRequestRepository
     issues: CsvIssueRepository
     comments: CsvCommentRepository
     polls: CsvPollRepository
@@ -34,6 +41,7 @@ class CsvStorage:
     attachments: CsvAttachmentRepository
     conclusions: CsvConclusionRepository
     activities: CsvActivityRepository
+    verification_codes: CsvVerificationCodeRepository
 
     def __init__(self, data_directory: str | Path) -> None:
         """Creates CSV repositories in a data directory.
@@ -75,6 +83,20 @@ class CsvStorage:
                     "root_issue_id",
                     "created_by",
                     "created_at",
+                ),
+            )
+        )
+        self.meeting_join_requests = CsvMeetingJoinRequestRepository(
+            CsvTable(
+                directory / "meeting_join_requests.csv",
+                (
+                    "id",
+                    "meeting_id",
+                    "requester_id",
+                    "status",
+                    "created_at",
+                    "resolved_at",
+                    "resolved_by",
                 ),
             )
         )
@@ -182,6 +204,20 @@ class CsvStorage:
                     "event_type",
                     "payload",
                     "occurred_at",
+                ),
+            )
+        )
+        self.verification_codes = CsvVerificationCodeRepository(
+            CsvTable(
+                directory / "verification_codes.csv",
+                (
+                    "id",
+                    "email",
+                    "purpose",
+                    "code_hash",
+                    "created_at",
+                    "expires_at",
+                    "used_at",
                 ),
             )
         )

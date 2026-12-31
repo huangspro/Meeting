@@ -3,6 +3,7 @@
 """Application workflow tests."""
 
 import unittest
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from meeting_platform.api.app import create_app
@@ -14,7 +15,11 @@ from meeting_platform.domain.entities import (
     Member,
     Poll,
 )
-from meeting_platform.domain.enums import ConclusionStatus, IssueStatus
+from meeting_platform.domain.enums import (
+    ConclusionStatus,
+    IssuePermission,
+    IssueStatus,
+)
 from meeting_platform.domain.errors import ConflictError, PermissionDenied
 from meeting_platform.infrastructure.csv_repositories import CsvStorage
 
@@ -28,6 +33,35 @@ def _services(app_data: dict[str, object]) -> AppServices:
 
 class WorkflowTests(unittest.TestCase):
     """Tests coordinated business operations and persistence."""
+
+    def test_csv_storage_creates_missing_files(self) -> None:
+        """Creates every CSV file with its header during storage setup."""
+
+        print("[test_workflows] CSV bootstrap")
+        with TemporaryDirectory() as data_directory:
+            storage: CsvStorage = CsvStorage(data_directory)
+            csv_names: tuple[str, ...] = (
+                "members.csv",
+                "meetings.csv",
+                "issues.csv",
+                "comments.csv",
+                "polls.csv",
+                "meeting_join_requests.csv",
+                "join_requests.csv",
+                "attachments.csv",
+                "conclusions.csv",
+                "activities.csv",
+                "verification_codes.csv",
+            )
+            for csv_name in csv_names:
+                csv_path: Path = Path(data_directory) / csv_name
+                self.assertTrue(csv_path.is_file())
+                self.assertEqual(
+                    csv_path.read_text(encoding="utf-8").splitlines()[0].split(",")[0],
+                    "id",
+                )
+            self.assertEqual(storage.comments.list(), [])
+            self.assertEqual(storage.attachments.list(), [])
 
     def test_complete_issue_workflow_and_csv_persistence(self) -> None:
         """Runs discussion, polling, conclusion, closure, and reopening."""
@@ -53,7 +87,20 @@ class WorkflowTests(unittest.TestCase):
             )
             services.meetings.add_member(alice.id, meeting.id, bob.id)
             root_issue: Issue = services.issues.get(alice.id, meeting.root_issue_id)
-            services.issues.add_member(alice.id, root_issue.id, bob.id)
+            services.issues.add_member(
+                alice.id,
+                root_issue.id,
+                bob.id,
+                {
+                    IssuePermission.VIEW,
+                    IssuePermission.COMMENT,
+                    IssuePermission.VOTE,
+                    IssuePermission.PROPOSE_CONCLUSION,
+                    IssuePermission.CONFIRM_CONCLUSION,
+                },
+            )
+            with self.assertRaises(PermissionDenied):
+                services.conclusions.propose(bob.id, root_issue.id, "Member proposal")
 
             child: Issue = services.issues.create_sub_issue(
                 alice.id,

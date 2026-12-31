@@ -2,12 +2,15 @@
 
 """Meeting browser routes."""
 
+import re
+
 from flask import Flask, flash, redirect, render_template, request, url_for
 
 from meeting_platform.api.web_helpers import (
     get_services,
     session_member_id,
 )
+from meeting_platform.application.meetings import BatchMemberResult
 from meeting_platform.domain.entities import Member
 from meeting_platform.domain.errors import DomainError, ValidationError
 
@@ -36,6 +39,13 @@ def _parse_duration(value: str) -> int:
     except ValueError as error:
         raise ValidationError("时长必须是整数分钟。") from error
     return duration
+
+
+def _usernames(value: str) -> list[str]:
+    """Splits one username or a batch into a clean list."""
+
+    names: list[str] = re.split(r"[,，;；\r\n]+", value)
+    return [name.strip() for name in names if name.strip()]
 
 
 def register_meeting_page_routes(app: Flask) -> None:
@@ -97,6 +107,88 @@ def register_meeting_page_routes(app: Flask) -> None:
                 "成员已添加到当前议题。" if return_issue_id else "会议成员已保存。"
             )
             flash(success_message, "success")
+        if return_issue_id:
+            return redirect(url_for("issue_page", issue_id=return_issue_id))
+        return redirect(url_for("index"))
+
+    @app.post("/meetings/<meeting_id>/members/batch")
+    def meeting_member_batch_add(meeting_id: str) -> object:
+        """Adds several registered usernames to a meeting."""
+
+        actor_id: str | None = session_member_id()
+        if actor_id is None:
+            return redirect(url_for("login_page"))
+        usernames: list[str] = _usernames(request.form.get("usernames", ""))
+        if not usernames:
+            flash("请输入至少一个用户名。", "error")
+            return redirect(url_for("index"))
+        try:
+            result: BatchMemberResult = get_services().meetings.add_members_by_usernames(
+                actor_id, meeting_id, usernames
+            )
+        except DomainError as error:
+            flash(str(error), "error")
+        else:
+            parts: list[str] = [f"已添加 {len(result.added)} 位成员。"]
+            if result.existing:
+                parts.append(f"已在会议中：{', '.join(result.existing)}。")
+            if result.missing:
+                parts.append(f"未找到：{', '.join(result.missing)}。")
+            category: str = "success" if result.added else "error"
+            flash(" ".join(parts), category)
+        return redirect(url_for("index"))
+
+    @app.post("/meetings/<meeting_id>/join-requests")
+    def meeting_join_request_create(meeting_id: str) -> object:
+        """Requests access to one meeting."""
+
+        actor_id: str | None = session_member_id()
+        if actor_id is None:
+            return redirect(url_for("login_page"))
+        try:
+            get_services().meetings.request_join(actor_id, meeting_id)
+        except DomainError as error:
+            flash(str(error), "error")
+        else:
+            flash("会议申请已提交，请等待会议创建者处理。", "success")
+        return redirect(url_for("index"))
+
+    @app.post("/meetings/<meeting_id>/join-requests/<request_id>/approve")
+    def meeting_join_request_approve(meeting_id: str, request_id: str) -> object:
+        """Approves a meeting entry request."""
+
+        actor_id: str | None = session_member_id()
+        if actor_id is None:
+            return redirect(url_for("login_page"))
+        return_issue_id: str = request.form.get("return_issue_id", "").strip()
+        try:
+            get_services().meetings.approve_join_request(
+                actor_id, meeting_id, request_id
+            )
+        except DomainError as error:
+            flash(str(error), "error")
+        else:
+            flash("已同意会议申请。", "success")
+        if return_issue_id:
+            return redirect(url_for("issue_page", issue_id=return_issue_id))
+        return redirect(url_for("index"))
+
+    @app.post("/meetings/<meeting_id>/join-requests/<request_id>/reject")
+    def meeting_join_request_reject(meeting_id: str, request_id: str) -> object:
+        """Rejects a meeting entry request."""
+
+        actor_id: str | None = session_member_id()
+        if actor_id is None:
+            return redirect(url_for("login_page"))
+        return_issue_id: str = request.form.get("return_issue_id", "").strip()
+        try:
+            get_services().meetings.reject_join_request(
+                actor_id, meeting_id, request_id
+            )
+        except DomainError as error:
+            flash(str(error), "error")
+        else:
+            flash("已拒绝会议申请。", "success")
         if return_issue_id:
             return redirect(url_for("issue_page", issue_id=return_issue_id))
         return redirect(url_for("index"))

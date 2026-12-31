@@ -1,11 +1,14 @@
-/* Features: Enhances the issue tree and refreshes the message stream. */
+/* Features: Enhances the issue tree and refreshes dynamic issue content. */
 (function () {
   "use strict";
 
   const messageList = document.getElementById("message-list");
+  const pollList = document.getElementById("poll-list");
+  const attachmentReview = document.getElementById("attachment-review");
   const refreshButton = document.getElementById("refresh-messages");
   const treeRoot = document.getElementById("issue-tree");
   const treeSearch = document.getElementById("tree-search");
+  let refreshInFlight = false;
 
   function isNearBottom() {
     if (!messageList) {
@@ -23,36 +26,65 @@
     }
   }
 
-  async function refreshMessages(forceScroll) {
+  function replaceContent(current, next) {
+    if (current && next && current.innerHTML !== next.innerHTML) {
+      current.innerHTML = next.innerHTML;
+    }
+  }
+
+  async function refreshDynamicContent(forceScroll) {
     if (!messageList) {
       return;
     }
-    const shouldScroll = forceScroll || isNearBottom();
-    const response = await fetch(window.location.href, {
-      headers: {"X-Requested-With": "HTML"}
-    });
-    if (!response.ok) {
+    if (refreshInFlight) {
       return;
     }
-    const pageHtml = await response.text();
-    const nextDocument = new DOMParser().parseFromString(
-      pageHtml,
-      "text/html"
-    );
-    const nextList = nextDocument.getElementById("message-list");
-    if (nextList && nextList.innerHTML !== messageList.innerHTML) {
-      const hadRequest = Boolean(
-        messageList.querySelector(".join-request-card")
-      );
-      messageList.innerHTML = nextList.innerHTML;
-      const hasRequest = Boolean(
-        messageList.querySelector(".join-request-card")
-      );
-      if (hasRequest && !hadRequest) {
-        messageList.scrollTop = 0;
-      } else if (shouldScroll) {
-        scrollToLatest();
+    refreshInFlight = true;
+    const shouldScroll = forceScroll || isNearBottom();
+    try {
+      const response = await fetch(window.location.href, {
+        cache: "no-store",
+        headers: {
+          "Cache-Control": "no-cache",
+          "Pragma": "no-cache",
+          "X-Requested-With": "HTML"
+        }
+      });
+      if (!response.ok) {
+        return;
       }
+      const pageHtml = await response.text();
+      const nextDocument = new DOMParser().parseFromString(
+        pageHtml,
+        "text/html"
+      );
+      const nextList = nextDocument.getElementById("message-list");
+      if (nextList && nextList.innerHTML !== messageList.innerHTML) {
+        const hadRequest = Boolean(
+          messageList.querySelector(".join-request-card")
+        );
+        messageList.innerHTML = nextList.innerHTML;
+        const hasRequest = Boolean(
+          messageList.querySelector(".join-request-card")
+        );
+        if (hasRequest && !hadRequest) {
+          messageList.scrollTop = 0;
+        } else if (shouldScroll) {
+          scrollToLatest();
+        }
+      }
+      replaceContent(
+        pollList,
+        nextDocument.getElementById("poll-list")
+      );
+      replaceContent(
+        attachmentReview,
+        nextDocument.getElementById("attachment-review")
+      );
+    } catch (error) {
+      console.error("Refresh failed.", error);
+    } finally {
+      refreshInFlight = false;
     }
   }
 
@@ -123,10 +155,10 @@
   }
   if (refreshButton) {
     refreshButton.addEventListener("click", function () {
-      refreshMessages(true);
+      refreshDynamicContent(true);
     });
   }
   window.setInterval(function () {
-    refreshMessages(false);
-  }, 8000);
+    refreshDynamicContent(false);
+  }, 5000);
 })();

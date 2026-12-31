@@ -49,6 +49,13 @@ class JoinRequestStatus(str, Enum):
     REJECTED = "rejected"
 
 
+class VerificationPurpose(str, Enum):
+    """Purposes for emailed one-time codes."""
+
+    REGISTER = "register"
+    PASSWORD_RESET = "password_reset"
+
+
 class PlatformPermission(str, Enum):
     """Permissions that apply to the whole platform."""
 

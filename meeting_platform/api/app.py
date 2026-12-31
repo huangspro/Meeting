@@ -20,10 +20,13 @@ from meeting_platform.application.discussions import (
 from meeting_platform.application.dispatcher import EventDispatcher
 from meeting_platform.application.issues import IssueService
 from meeting_platform.application.meetings import MeetingService
+from meeting_platform.application.ports import EmailSender
+from meeting_platform.application.verification import VerificationCodeService
 from meeting_platform.domain.errors import (
     AuthenticationError,
     ConflictError,
     DomainError,
+    EmailDeliveryError,
     NotFoundError,
     PermissionDenied,
     ValidationError,
@@ -34,6 +37,7 @@ from meeting_platform.infrastructure.filesystem_attachments import (
     FilesystemAttachmentStore,
 )
 from meeting_platform.infrastructure.passwords import Pbkdf2PasswordHasher
+from meeting_platform.infrastructure.smtp_email import SmtpEmailSender
 
 
 def _error_status(error: DomainError) -> int:
@@ -47,6 +51,8 @@ def _error_status(error: DomainError) -> int:
         return 404
     if isinstance(error, ConflictError):
         return 409
+    if isinstance(error, EmailDeliveryError):
+        return 503
     if isinstance(error, ValidationError):
         return 400
     return 400
@@ -70,6 +76,12 @@ def create_app(
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         MAX_CONTENT_LENGTH=50 * 1024 * 1024,
+        SMTP_HOST=os.environ.get("MEETING_SMTP_HOST", ""),
+        SMTP_PORT=int(os.environ.get("MEETING_SMTP_PORT", "587")),
+        SMTP_USERNAME=os.environ.get("MEETING_SMTP_USERNAME", ""),
+        SMTP_PASSWORD=os.environ.get("MEETING_SMTP_PASSWORD", ""),
+        SMTP_FROM=os.environ.get("MEETING_SMTP_FROM", ""),
+        SMTP_SECURITY=os.environ.get("MEETING_SMTP_SECURITY", "starttls"),
     )
     if test_config is not None:
         app.config.update(test_config)
@@ -84,6 +96,21 @@ def create_app(
     attachment_store: FilesystemAttachmentStore = FilesystemAttachmentStore(
         attachments_directory
     )
+    email_sender: EmailSender = app.config.get("EMAIL_SENDER") or SmtpEmailSender(
+        str(app.config["SMTP_HOST"]),
+        int(app.config["SMTP_PORT"]),
+        str(app.config["SMTP_USERNAME"]),
+        str(app.config["SMTP_PASSWORD"]),
+        str(app.config["SMTP_FROM"]),
+        str(app.config["SMTP_SECURITY"]),
+    )
+    app.extensions["email_sender"] = email_sender
+    password_hasher: Pbkdf2PasswordHasher = Pbkdf2PasswordHasher()
+    verification: VerificationCodeService = VerificationCodeService(
+        storage.verification_codes,
+        password_hasher,
+        email_sender,
+    )
     dispatcher: EventDispatcher = EventDispatcher()
     activity_handler: ActivityEventHandler = ActivityEventHandler(
         storage.members, storage.activities
@@ -93,11 +120,16 @@ def create_app(
         auth=AuthService(
             storage.members,
             storage.activities,
-            Pbkdf2PasswordHasher(),
+            password_hasher,
             dispatcher,
+            verification,
         ),
         meetings=MeetingService(
-            storage.members, storage.meetings, storage.issues, dispatcher
+            storage.members,
+            storage.meetings,
+            storage.issues,
+            dispatcher,
+            storage.meeting_join_requests,
         ),
         issues=IssueService(
             storage.members,

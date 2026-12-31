@@ -32,6 +32,14 @@ class AttachmentStore(ABC):
         """Returns the local path for a stored attachment."""
 
 
+class EmailSender(ABC):
+    """Sends one plain-text email message."""
+
+    @abstractmethod
+    def send(self, to: str, subject: str, body: str) -> None:
+        """Sends email to one recipient."""
+
+
 class PasswordHasher(ABC):
     """Hashes and verifies member passwords."""
 

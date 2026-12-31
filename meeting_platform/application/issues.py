@@ -424,7 +424,6 @@ class IssueService:
             IssuePermission.VIEW,
             IssuePermission.COMMENT,
             IssuePermission.VOTE,
-            IssuePermission.PROPOSE_CONCLUSION,
             IssuePermission.CONFIRM_CONCLUSION,
         }
 

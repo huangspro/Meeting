@@ -8,6 +8,7 @@ from meeting_platform.domain.enums import PlatformPermission
 from meeting_platform.domain.errors import ValidationError
 from meeting_platform.domain.events import (
     DomainEvent,
+    MemberPasswordChanged,
     MemberRegistered,
     MemberSignedIn,
     MemberSignedOut,
@@ -114,6 +115,20 @@ class Member:
 
         if activity_id not in self.activity_ids:
             self.activity_ids.append(activity_id)
+
+    def change_password(self, password_hash: str) -> None:
+        """Replaces the password hash and records the change."""
+
+        if not password_hash.strip():
+            raise ValidationError("密码哈希不能为空。")
+        self.password_hash = password_hash.strip()
+        self._events.append(
+            MemberPasswordChanged(
+                actor_id=self.id,
+                occurred_at=now_utc(),
+                member_id=self.id,
+            )
+        )
 
     def pull_events(self) -> list[DomainEvent]:
         """Returns pending events and clears the event list."""

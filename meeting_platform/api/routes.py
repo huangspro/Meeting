@@ -4,6 +4,7 @@
 
 from flask import Flask
 
+from meeting_platform.api.account_routes import register_account_routes
 from meeting_platform.api.attachment_routes import register_attachment_routes
 from meeting_platform.api.auth_routes import register_page_routes
 from meeting_platform.api.issue_actions import register_issue_action_routes
@@ -15,6 +16,7 @@ def register_routes(app: Flask) -> None:
     """Registers account, meeting, and issue browser routes."""
 
     register_page_routes(app)
+    register_account_routes(app)
     register_meeting_page_routes(app)
     register_issue_page_routes(app)
     register_issue_action_routes(app)

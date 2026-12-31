@@ -62,6 +62,13 @@ class MemberSignedOut(DomainEvent):
 
 
 @dataclass(frozen=True)
+class MemberPasswordChanged(DomainEvent):
+    """Raised after a member changes or resets their password."""
+
+    member_id: str
+
+
+@dataclass(frozen=True)
 class MeetingCreated(DomainEvent):
     """Raised after a meeting and its root issue are created."""
 
@@ -76,6 +83,25 @@ class MeetingMemberAdded(DomainEvent):
 
     meeting_id: str
     member_id: str
+
+
+@dataclass(frozen=True)
+class MeetingJoinRequested(DomainEvent):
+    """Raised after a member requests access to a meeting."""
+
+    meeting_id: str
+    request_id: str
+    requester_id: str
+
+
+@dataclass(frozen=True)
+class MeetingJoinRequestResolved(DomainEvent):
+    """Raised after a meeting owner approves or rejects an entry request."""
+
+    meeting_id: str
+    request_id: str
+    requester_id: str
+    action: str
 
 
 @dataclass(frozen=True)

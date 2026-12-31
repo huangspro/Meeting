@@ -551,11 +551,16 @@ h1 {
   border-top: 1px solid var(--line);
   color: var(--muted);
   display: flex;
+  flex-wrap: wrap;
   font-size: 13px;
   gap: 6px;
   justify-content: center;
   margin-top: 24px;
   padding-top: 18px;
+}
+
+.auth-resend {
+  margin-top: 12px;
 }
 
 .hero-panel {
@@ -703,6 +708,113 @@ h1 {
 
 .meeting-card-footer {
   margin-top: 16px;
+}
+
+.meeting-search-panel {
+  align-items: center;
+  display: flex;
+  gap: 18px;
+  justify-content: space-between;
+  margin-bottom: 22px;
+  padding: 20px 22px;
+}
+
+.meeting-search-panel h2 {
+  font-size: 19px;
+  margin: 0;
+}
+
+.meeting-search-form {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  max-width: 640px;
+}
+
+.meeting-search-form input {
+  flex: 1;
+}
+
+.meeting-request-board {
+  margin-bottom: 24px;
+  padding: 20px 22px;
+}
+
+.meeting-request-board .section-heading {
+  margin: 0 0 12px;
+}
+
+.meeting-request-list {
+  display: grid;
+  gap: 8px;
+}
+
+.meeting-request-item {
+  align-items: center;
+  background: #f8fafd;
+  border: 1px solid #e1e8f2;
+  border-radius: 10px;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 11px 12px;
+}
+
+.meeting-request-item p {
+  font-size: 12px;
+  margin: 4px 0 0;
+}
+
+.meeting-request-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+.meeting-search-results {
+  margin-bottom: 28px;
+}
+
+.meeting-id {
+  font-size: 10px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.meeting-owner-tools {
+  border-top: 1px solid #e6ecf4;
+  margin-top: 14px;
+  padding-top: 10px;
+}
+
+.meeting-owner-tools summary {
+  color: #34445f;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.meeting-owner-form {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.meeting-owner-form label {
+  color: #4a5a72;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.meeting-inline-form {
+  display: flex;
+  gap: 6px;
+}
+
+.meeting-inline-form input {
+  flex: 1;
+  min-width: 0;
 }
 
 .access-note {
@@ -959,6 +1071,16 @@ h1 {
   .hero-panel {
     padding: 24px;
   }
+
+  .meeting-search-panel,
+  .meeting-request-item {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .meeting-search-form {
+    max-width: none;
+  }
 }
 
 @media (max-width: 560px) {
@@ -980,6 +1102,27 @@ h1 {
 
   .form-grid.two-column {
     grid-template-columns: 1fr;
+  }
+
+  .meeting-request-actions {
+    width: 100%;
+  }
+
+  .meeting-request-actions form {
+    flex: 1;
+  }
+
+  .meeting-request-actions button {
+    width: 100%;
+  }
+
+  .meeting-search-form,
+  .meeting-inline-form {
+    flex-direction: column;
+  }
+
+  .meeting-search-form button {
+    width: 100%;
   }
 
   .form-panel,

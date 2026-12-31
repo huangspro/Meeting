@@ -24,6 +24,7 @@ from meeting_platform.domain.entities import (
     Issue,
     JoinRequest,
     Meeting,
+    MeetingJoinRequest,
     Member,
     Poll,
 )
@@ -44,6 +45,7 @@ def _member_lookup(
     comments: list[Comment],
     join_requests: list[JoinRequest] | None = None,
     attachments: list[Attachment] | None = None,
+    meeting_requests: list[MeetingJoinRequest] | None = None,
 ) -> dict[str, Member]:
     """Loads all members needed by the workspace template."""
 
@@ -51,6 +53,7 @@ def _member_lookup(
     member_ids.update(comment.author_id for comment in comments)
     member_ids.update(request.requester_id for request in join_requests or [])
     member_ids.update(attachment.uploader_id for attachment in attachments or [])
+    member_ids.update(request.requester_id for request in meeting_requests or [])
     members: dict[str, Member] = {}
     for member_id in member_ids:
         members[member_id] = services.auth.get_member(member_id)
@@ -130,6 +133,11 @@ def register_issue_page_routes(app: Flask) -> None:
             for request in join_requests
             if request.status is JoinRequestStatus.PENDING
         ]
+        meeting_requests: list[MeetingJoinRequest] = (
+            services.meetings.list_pending_requests_for_meeting(
+                member_id, issue.meeting_id
+            )
+        )
         attachments: list[Attachment] = services.attachments.list_for_issue(
             member_id, issue.id
         )
@@ -140,6 +148,7 @@ def register_issue_page_routes(app: Flask) -> None:
             comments,
             pending_requests,
             attachments,
+            meeting_requests,
         )
         attachments_by_comment: dict[str, list[Attachment]] = {}
         for attachment in attachments:
@@ -170,6 +179,14 @@ def register_issue_page_routes(app: Flask) -> None:
                 "requester": members[request.requester_id],
             }
             for request in pending_requests
+        ]
+        meeting_request_rows: list[dict[str, object]] = [
+            {
+                "request": request,
+                "requester": members[request.requester_id],
+                "can_resolve": meeting.created_by == member_id,
+            }
+            for request in meeting_requests
         ]
         issue_member_rows: list[dict[str, object]] = [
             {
@@ -243,6 +260,7 @@ def register_issue_page_routes(app: Flask) -> None:
             comment_rows=comment_rows,
             attachment_rows=attachment_rows,
             join_request_rows=join_request_rows,
+            meeting_request_rows=meeting_request_rows,
             poll_rows=poll_rows,
             conclusion=conclusion,
             conclusion_proposer=conclusion_proposer,
@@ -252,7 +270,11 @@ def register_issue_page_routes(app: Flask) -> None:
             meeting_members=meeting_members,
             current_member=members[member_id],
             comment_types=list(CommentType),
-            issue_permissions=list(IssuePermission),
+            issue_permissions=[
+                permission
+                for permission in IssuePermission
+                if permission is not IssuePermission.PROPOSE_CONCLUSION
+            ],
             comment_type_labels=COMMENT_TYPE_LABELS,
             issue_status_labels=ISSUE_STATUS_LABELS,
             poll_status_labels=POLL_STATUS_LABELS,

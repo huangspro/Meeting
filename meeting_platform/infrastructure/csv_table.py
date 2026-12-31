@@ -32,6 +32,15 @@ class CsvTable:
         self._path: Path = path
         self._fieldnames: tuple[str, ...] = fieldnames
         self._lock: RLock = RLock()
+        self._ensure_exists()
+
+    def _ensure_exists(self) -> None:
+        """Creates a missing CSV file with its header row."""
+
+        with self._lock:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            if not self._path.exists():
+                self._write_unlocked([])
 
     def read(self) -> list[dict[str, str]]:
         """Returns all rows."""
@@ -71,6 +80,7 @@ class CsvTable:
 
         rows: list[dict[str, str]] = []
         if not self._path.exists():
+            self._write_unlocked([])
             return rows
         with self._path.open("r", encoding="utf-8", newline="") as handle:
             reader: csv.DictReader = csv.DictReader(handle)

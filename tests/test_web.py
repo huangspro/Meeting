@@ -12,10 +12,29 @@ from flask.testing import FlaskClient
 
 from meeting_platform.api.app import create_app
 from meeting_platform.api.services import AppServices
-from meeting_platform.domain.entities import Issue, Meeting, Member, Poll
+from meeting_platform.domain.entities import (
+    Issue,
+    Meeting,
+    MeetingJoinRequest,
+    Member,
+    Poll,
+)
 from meeting_platform.domain.enums import IssuePermission
 from meeting_platform.domain.errors import PermissionDenied
 from meeting_platform.infrastructure.csv_repositories import CsvStorage
+from tests.fakes import RecordingEmailSender
+
+
+def _test_app(data_directory: str) -> Flask:
+    """Creates a test app with a recording email sender."""
+
+    return create_app(
+        {
+            "DATA_DIR": data_directory,
+            "SECRET_KEY": "test",
+            "EMAIL_SENDER": RecordingEmailSender(),
+        }
+    )
 
 
 def _services(app: Flask) -> AppServices:
@@ -26,7 +45,7 @@ def _services(app: Flask) -> AppServices:
 
 
 def _register(client: FlaskClient, username: str) -> Response:
-    """Registers one member through the HTML form."""
+    """Registers one member through the email verification form."""
 
     response: Response = client.post(
         "/register",
@@ -37,18 +56,119 @@ def _register(client: FlaskClient, username: str) -> Response:
             "password": "password123",
         },
     )
-    return response
+    if response.status_code != 302 or "/register/verify" not in response.headers[
+        "Location"
+    ]:
+        return response
+    sender: RecordingEmailSender = client.application.extensions["email_sender"]
+    return client.post("/register/verify", data={"code": sender.last_code()})
 
 
 class WebInterfaceTests(unittest.TestCase):
     """Tests browser routes and form actions."""
+
+    def test_email_codes_and_password_management(self) -> None:
+        """Checks registration OTP, password change, and password reset."""
+
+        print("[test_web] email codes and passwords")
+        with TemporaryDirectory() as data_directory:
+            app: Flask = _test_app(data_directory)
+            client: FlaskClient = app.test_client()
+            self.assertEqual(client.get("/register").status_code, 200)
+            registration: Response = client.post(
+                "/register",
+                data={
+                    "username": "alice",
+                    "display_name": "Alice",
+                    "email": "alice@example.com",
+                    "password": "password123",
+                },
+            )
+            self.assertEqual(registration.status_code, 302)
+            self.assertIn("/register/verify", registration.headers["Location"])
+            sender: RecordingEmailSender = app.extensions["email_sender"]
+            code: str = sender.last_code()
+            self.assertEqual(client.get("/").status_code, 302)
+            resend: Response = client.post(
+                "/register/verify/resend", follow_redirects=True
+            )
+            self.assertIn("1 分钟", resend.get_data(as_text=True))
+            wrong: Response = client.post(
+                "/register/verify",
+                data={"code": "000000" if code != "000000" else "111111"},
+            )
+            self.assertEqual(wrong.status_code, 400)
+            self.assertIn("验证码错误", wrong.get_data(as_text=True))
+            verified: Response = client.post("/register/verify", data={"code": code})
+            self.assertEqual(verified.status_code, 302)
+            self.assertEqual(client.get("/").status_code, 200)
+
+            bad_change: Response = client.post(
+                "/account/password",
+                data={
+                    "current_password": "wrong-password",
+                    "new_password": "newpassword123",
+                    "confirm_password": "newpassword123",
+                },
+            )
+            self.assertEqual(bad_change.status_code, 400)
+            self.assertIn("当前密码错误", bad_change.get_data(as_text=True))
+            changed: Response = client.post(
+                "/account/password",
+                data={
+                    "current_password": "password123",
+                    "new_password": "newpassword123",
+                    "confirm_password": "newpassword123",
+                },
+                follow_redirects=True,
+            )
+            self.assertIn("密码已修改", changed.get_data(as_text=True))
+            client.post("/logout")
+            old_login: Response = client.post(
+                "/login", data={"username": "alice", "password": "password123"}
+            )
+            self.assertEqual(old_login.status_code, 401)
+            self.assertEqual(
+                client.post(
+                    "/login",
+                    data={"username": "alice", "password": "newpassword123"},
+                ).status_code,
+                302,
+            )
+            client.post("/logout")
+
+            forgot: Response = client.post(
+                "/forgot-password", data={"email": "alice@example.com"}
+            )
+            self.assertEqual(forgot.status_code, 302)
+            reset_code: str = sender.last_code()
+            reset_resend: Response = client.post(
+                "/reset-password/resend", follow_redirects=True
+            )
+            self.assertIn("1 分钟", reset_resend.get_data(as_text=True))
+            reset: Response = client.post(
+                "/reset-password",
+                data={
+                    "code": reset_code,
+                    "new_password": "resetpassword123",
+                    "confirm_password": "resetpassword123",
+                },
+            )
+            self.assertEqual(reset.status_code, 302)
+            self.assertEqual(
+                client.post(
+                    "/login",
+                    data={"username": "alice", "password": "resetpassword123"},
+                ).status_code,
+                302,
+            )
 
     def test_meeting_issue_chat_and_decisions(self) -> None:
         """Runs the main browser workflow from meeting to closure."""
 
         print("[test_web] meeting and issue workflow")
         with TemporaryDirectory() as data_directory:
-            app: Flask = create_app({"DATA_DIR": data_directory, "SECRET_KEY": "test"})
+            app: Flask = _test_app(data_directory)
             client: FlaskClient = app.test_client()
             anonymous: Response = client.get("/")
             self.assertEqual(anonymous.status_code, 302)
@@ -85,7 +205,14 @@ class WebInterfaceTests(unittest.TestCase):
             meetings: list[Meeting] = services.meetings.list_for_member(owner.id)
             root_id: str = meetings[0].root_issue_id
             root_page: Response = client.get(f"/issues/{root_id}")
-            self.assertIn("消息", root_page.get_data(as_text=True))
+            root_html: str = root_page.get_data(as_text=True)
+            self.assertIn("消息", root_html)
+            self.assertIn('id="poll-list"', root_html)
+            issue_script: Response = client.get("/static/js/issue.js")
+            script_text: str = issue_script.get_data(as_text=True)
+            self.assertIn("refreshDynamicContent", script_text)
+            self.assertIn('cache: "no-store"', script_text)
+            self.assertIn("}, 5000);", script_text)
 
             child_response: Response = client.post(
                 f"/issues/{root_id}/sub-issues",
@@ -118,6 +245,7 @@ class WebInterfaceTests(unittest.TestCase):
             comment_html: str = posted.get_data(as_text=True)
             self.assertIn("Use plan A", comment_html)
             self.assertIn("plan.pdf", comment_html)
+            self.assertIn("message-type-proposal", comment_html)
 
             client.post(
                 f"/issues/{child_id}/polls",
@@ -173,7 +301,7 @@ class WebInterfaceTests(unittest.TestCase):
 
         print("[test_web] issue permission forms")
         with TemporaryDirectory() as data_directory:
-            app: Flask = create_app({"DATA_DIR": data_directory, "SECRET_KEY": "test"})
+            app: Flask = _test_app(data_directory)
             owner_client: FlaskClient = app.test_client()
             _register(owner_client, "owner")
             owner_client.post(
@@ -217,6 +345,16 @@ class WebInterfaceTests(unittest.TestCase):
             member_html: str = member_page.get_data(as_text=True)
             self.assertEqual(member_page.status_code, 200)
             self.assertNotIn("编辑议题", member_html)
+            self.assertNotIn(f"/issues/{root_id}/conclusions", member_html)
+            denied_conclusion: Response = member_client.post(
+                f"/issues/{root_id}/conclusions",
+                data={"text": "Member conclusion"},
+                follow_redirects=True,
+            )
+            self.assertIn(
+                "只有议题创建者可以执行此操作",
+                denied_conclusion.get_data(as_text=True),
+            )
             allowed: Response = member_client.post(
                 f"/issues/{root_id}/comments",
                 data={"comment_type": "question", "text": "When?"},
@@ -257,12 +395,148 @@ class WebInterfaceTests(unittest.TestCase):
             )
             self.assertIn("只有议题创建者可以执行此操作", denied_add.get_data(as_text=True))
 
+    def test_meeting_search_requests_and_member_forms(self) -> None:
+        """Checks meeting search, entry requests, and owner member forms."""
+
+        print("[test_web] meeting search and member requests")
+        with TemporaryDirectory() as data_directory:
+            app: Flask = _test_app(data_directory)
+            owner_client: FlaskClient = app.test_client()
+            _register(owner_client, "owner")
+            owner_client.post(
+                "/meetings/new",
+                data={
+                    "title": "Searchable Planning",
+                    "description": "Search and request test",
+                    "scheduled_start": "2026-12-31T10:00",
+                    "location": "Room A",
+                    "duration_minutes": "30",
+                },
+            )
+            services: AppServices = _services(app)
+            owner: Member = services.auth.find_by_username("owner")
+            meeting: Meeting = services.meetings.list_for_member(owner.id)[0]
+            child: Issue = services.issues.create_sub_issue(
+                owner.id,
+                meeting.id,
+                meeting.root_issue_id,
+                "Child Issue",
+                "Second issue message board",
+            )
+
+            searcher_client: FlaskClient = app.test_client()
+            _register(searcher_client, "searcher")
+            searcher: Member = services.auth.find_by_username("searcher")
+            title_search: Response = searcher_client.get("/?q=Searchable")
+            title_html: str = title_search.get_data(as_text=True)
+            self.assertIn("Searchable Planning", title_html)
+            self.assertIn(meeting.id, title_html)
+            self.assertIn("申请进入会议", title_html)
+            id_search: Response = searcher_client.get(f"/?q={meeting.id}")
+            self.assertIn("Searchable Planning", id_search.get_data(as_text=True))
+
+            requested: Response = searcher_client.post(
+                f"/meetings/{meeting.id}/join-requests",
+                follow_redirects=True,
+            )
+            self.assertIn("会议申请已提交", requested.get_data(as_text=True))
+            request_id: str = services.meetings.latest_request(
+                searcher.id, meeting.id
+            ).id
+            owner_home: Response = owner_client.get("/")
+            owner_html: str = owner_home.get_data(as_text=True)
+            self.assertIn("请求进入会议", owner_html)
+            self.assertIn("Searcher", owner_html)
+            self.assertIn(
+                f"/meetings/{meeting.id}/join-requests/{request_id}/approve",
+                owner_html,
+            )
+            for issue_id in (meeting.root_issue_id, child.id):
+                issue_page: Response = owner_client.get(f"/issues/{issue_id}")
+                issue_html: str = issue_page.get_data(as_text=True)
+                self.assertIn("申请进入会议", issue_html)
+                self.assertIn("Searcher", issue_html)
+                self.assertIn('class="small-button approve-button"', issue_html)
+                self.assertIn('class="secondary-button small"', issue_html)
+                self.assertIn(
+                    f"/meetings/{meeting.id}/join-requests/{request_id}/approve",
+                    issue_html,
+                )
+
+            forbidden: Response = searcher_client.post(
+                f"/meetings/{meeting.id}/join-requests/{request_id}/approve",
+                follow_redirects=True,
+            )
+            self.assertIn("只有会议创建者可以执行此操作", forbidden.get_data(as_text=True))
+            approved: Response = owner_client.post(
+                f"/meetings/{meeting.id}/join-requests/{request_id}/approve",
+                data={"return_issue_id": child.id},
+                follow_redirects=True,
+            )
+            self.assertIn("已同意会议申请", approved.get_data(as_text=True))
+            self.assertIn("Child Issue", approved.get_data(as_text=True))
+            self.assertNotIn(
+                "申请进入会议",
+                owner_client.get(f"/issues/{meeting.root_issue_id}").get_data(
+                    as_text=True
+                ),
+            )
+            self.assertIn(searcher.id, services.meetings.get(owner.id, meeting.id).member_ids)
+
+            reject_client: FlaskClient = app.test_client()
+            _register(reject_client, "rejectee")
+            rejectee: Member = services.auth.find_by_username("rejectee")
+            rejected_request: MeetingJoinRequest = services.meetings.request_join(
+                rejectee.id, meeting.id
+            )
+            rejected: Response = owner_client.post(
+                f"/meetings/{meeting.id}/join-requests/{rejected_request.id}/reject",
+                follow_redirects=True,
+            )
+            self.assertIn("已拒绝会议申请", rejected.get_data(as_text=True))
+            self.assertNotIn(
+                rejectee.id,
+                services.meetings.get(owner.id, meeting.id).member_ids,
+            )
+
+            for username in ("manual", "batch1", "batch2"):
+                _register(app.test_client(), username)
+            manual: Member = services.auth.find_by_username("manual")
+            added: Response = owner_client.post(
+                f"/meetings/{meeting.id}/members",
+                data={"username": manual.username},
+                follow_redirects=True,
+            )
+            self.assertIn("会议成员已保存", added.get_data(as_text=True))
+            batched: Response = owner_client.post(
+                f"/meetings/{meeting.id}/members/batch",
+                data={"usernames": "batch1, batch2\nmissing"},
+                follow_redirects=True,
+            )
+            batch_html: str = batched.get_data(as_text=True)
+            self.assertIn("已添加 2 位成员", batch_html)
+            self.assertIn("未找到：missing", batch_html)
+            updated: Meeting = services.meetings.get(owner.id, meeting.id)
+            for username in ("manual", "batch1", "batch2"):
+                member: Member = services.auth.find_by_username(username)
+                self.assertIn(member.id, updated.member_ids)
+
+            denied_batch: Response = searcher_client.post(
+                f"/meetings/{meeting.id}/members/batch",
+                data={"usernames": "manual"},
+                follow_redirects=True,
+            )
+            self.assertIn(
+                "只有会议创建者可以执行此操作",
+                denied_batch.get_data(as_text=True),
+            )
+
     def test_join_requests_withdrawals_and_owner_deletions(self) -> None:
         """Checks membership requests, withdrawal, and owner delete controls."""
 
         print("[test_web] join requests and owner deletions")
         with TemporaryDirectory() as data_directory:
-            app: Flask = create_app({"DATA_DIR": data_directory, "SECRET_KEY": "test"})
+            app: Flask = _test_app(data_directory)
             owner_client: FlaskClient = app.test_client()
             _register(owner_client, "owner")
             owner_client.post(
@@ -412,7 +686,7 @@ class WebInterfaceTests(unittest.TestCase):
 
         print("[test_web] issue attachments")
         with TemporaryDirectory() as data_directory:
-            app: Flask = create_app({"DATA_DIR": data_directory, "SECRET_KEY": "test"})
+            app: Flask = _test_app(data_directory)
             owner_client: FlaskClient = app.test_client()
             _register(owner_client, "owner")
             owner_client.post(
@@ -458,6 +732,11 @@ class WebInterfaceTests(unittest.TestCase):
             self.assertIn("report.pdf", html)
             self.assertIn("文件审阅", html)
             self.assertIn("2 个附件", html)
+            composer_position: int = html.index('class="composer"')
+            side_stack_position: int = html.index('class="side-stack"')
+            attachments_position: int = html.index('id="attachment-review"')
+            self.assertGreater(side_stack_position, composer_position)
+            self.assertGreater(attachments_position, side_stack_position)
 
             attachments = services.attachments.list_for_issue(owner.id, root_id)
             self.assertEqual(

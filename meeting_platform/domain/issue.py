@@ -221,7 +221,7 @@ class Issue:
     def set_active_conclusion(self, actor_id: str, conclusion_id: str) -> None:
         """Sets the conclusion currently proposed for confirmation."""
 
-        self.require_permission(actor_id, IssuePermission.PROPOSE_CONCLUSION)
+        self.require_owner(actor_id)
         self.require_open()
         self.conclusion_id = conclusion_id
         self.updated_at = now_utc()

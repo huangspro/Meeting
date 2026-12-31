@@ -4,7 +4,11 @@
 
 from dataclasses import dataclass, field
 
-from meeting_platform.domain.errors import ConflictError, ValidationError
+from meeting_platform.domain.errors import (
+    ConflictError,
+    PermissionDenied,
+    ValidationError,
+)
 from meeting_platform.domain.events import (
     DomainEvent,
     MeetingCreated,
@@ -90,6 +94,7 @@ class Meeting:
     def add_member(self, actor_id: str, member_id: str) -> None:
         """Adds a member and records the change."""
 
+        self.require_owner(actor_id)
         if member_id in self.member_ids:
             return
         self.member_ids.add(member_id)
@@ -101,6 +106,12 @@ class Meeting:
                 member_id=member_id,
             )
         )
+
+    def require_owner(self, member_id: str) -> None:
+        """Rejects anyone other than the meeting creator."""
+
+        if member_id != self.created_by:
+            raise PermissionDenied("只有会议创建者可以执行此操作。")
 
     def pull_events(self) -> list[DomainEvent]:
         """Returns pending events and clears the event list."""

@@ -76,6 +76,8 @@ class DomainRuleTests(unittest.TestCase):
         issue.add_member(proposer_id, confirmer_id, {IssuePermission.VIEW})
         conclusion: Conclusion = Conclusion.propose(issue.id, proposer_id, "Proceed")
         with self.assertRaises(PermissionDenied):
+            issue.set_active_conclusion(confirmer_id, conclusion.id)
+        with self.assertRaises(PermissionDenied):
             conclusion.confirm(proposer_id, issue.member_ids)
         conclusion.confirm(confirmer_id, issue.member_ids)
         self.assertIs(conclusion.status, ConclusionStatus.CONFIRMED)

@@ -25,3 +25,7 @@ class NotFoundError(DomainError):
 
 class ConflictError(DomainError):
     """Raised when an operation conflicts with the current state."""
+
+
+class EmailDeliveryError(DomainError):
+    """Raised when an OTP email cannot be sent."""

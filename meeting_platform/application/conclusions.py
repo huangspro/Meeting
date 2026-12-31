@@ -44,7 +44,7 @@ class ConclusionService:
         """
 
         issue: Issue = require_issue(self._issues, issue_id)
-        ensure_issue_access(issue, actor_id, IssuePermission.PROPOSE_CONCLUSION)
+        issue.require_owner(actor_id)
         issue.require_open()
         ensure_parent_open(self._issues, issue)
         conclusion: Conclusion = Conclusion.propose(issue.id, actor_id, text)
