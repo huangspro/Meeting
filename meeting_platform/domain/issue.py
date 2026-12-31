@@ -108,6 +108,7 @@ class Issue:
     def require_owner(self, member_id: str) -> None:
         """Rejects anyone other than the issue creator for owner-only actions."""
 
+        # Ownership checks are independent of the configurable permission map.
         if member_id != self.created_by:
             raise PermissionDenied("只有议题创建者可以执行此操作。")
 
@@ -182,6 +183,7 @@ class Issue:
             issue.add_member(owner_id, member_id, {IssuePermission.VIEW})
         """
 
+        # Only the creator can add members to an open issue.
         self.require_owner(actor_id)
         self.require_open()
         self.member_ids.add(member_id)
@@ -200,6 +202,7 @@ class Issue:
     def remove_member(self, actor_id: str, member_id: str) -> None:
         """Removes an issue member while preserving the creator."""
 
+        # Only the creator may remove issue members.
         self.require_owner(actor_id)
         if member_id == self.created_by:
             raise ConflictError("无法移除议题创建者。")

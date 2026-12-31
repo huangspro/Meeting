@@ -133,6 +133,7 @@ def register_issue_page_routes(app: Flask) -> None:
             for request in join_requests
             if request.status is JoinRequestStatus.PENDING
         ]
+        # Meeting requests are shown on every issue board in the meeting.
         meeting_requests: list[MeetingJoinRequest] = (
             services.meetings.list_pending_requests_for_meeting(
                 member_id, issue.meeting_id
@@ -184,6 +185,7 @@ def register_issue_page_routes(app: Flask) -> None:
             {
                 "request": request,
                 "requester": members[request.requester_id],
+                # Only the meeting creator receives decision buttons.
                 "can_resolve": meeting.created_by == member_id,
             }
             for request in meeting_requests
@@ -225,6 +227,7 @@ def register_issue_page_routes(app: Flask) -> None:
                 member_id, issue.parent_issue_id
             )
 
+        # Precompute permissions used by the workspace controls.
         permission_values: dict[str, bool] = {
             permission.value: services.issues.has_permission(
                 member_id, issue.id, permission

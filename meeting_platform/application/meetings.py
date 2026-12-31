@@ -132,6 +132,7 @@ class MeetingService:
         clean_query: str = query.strip().casefold()
         if not clean_query:
             return []
+        # Match either the meeting title or its full/partial ID.
         matches: list[Meeting] = [
             meeting
             for meeting in self._meetings.list()
@@ -146,6 +147,7 @@ class MeetingService:
         repository: MeetingJoinRequestRepository = self._require_join_requests()
         meeting: Meeting = require_meeting(self._meetings, meeting_id)
         require_member(self._members, actor_id)
+        # Existing members cannot request access again.
         if actor_id in meeting.member_ids:
             raise ConflictError("你已经加入此会议。")
         has_pending: bool = any(
@@ -154,6 +156,7 @@ class MeetingService:
             and request.status is JoinRequestStatus.PENDING
             for request in repository.list()
         )
+        # Allow only one unresolved request per member and meeting.
         if has_pending:
             raise ConflictError("你已提交过会议申请，请等待创建者处理。")
         request: MeetingJoinRequest = MeetingJoinRequest.create(meeting.id, actor_id)
@@ -224,12 +227,14 @@ class MeetingService:
 
         repository: MeetingJoinRequestRepository = self._require_join_requests()
         meeting: Meeting = require_meeting(self._meetings, meeting_id)
+        # Only the meeting creator can resolve entry requests.
         meeting.require_owner(actor_id)
         request: MeetingJoinRequest = self._require_request(meeting, request_id)
         request.require_pending()
         target: Member = require_member(self._members, request.requester_id)
         meeting.add_member(actor_id, target.id)
         request.approve(actor_id)
+        # Save both records before publishing their events.
         self._meetings.save(meeting)
         repository.save(request)
         events: list[DomainEvent] = meeting.pull_events()
@@ -296,6 +301,7 @@ class MeetingService:
         for raw_name in usernames:
             name: str = raw_name.strip()
             key: str = name.casefold()
+            # Ignore blank and duplicate names from the batch input.
             if not key or key in seen:
                 continue
             seen.add(key)
@@ -307,6 +313,7 @@ class MeetingService:
             else:
                 meeting.add_member(actor_id, target.id)
                 added.append(target.username)
+        # Batch saves avoid rewriting the meeting for every username.
         if added:
             self._meetings.save(meeting)
             self._dispatcher.dispatch(meeting.pull_events())

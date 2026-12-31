@@ -36,12 +36,14 @@
     if (!messageList) {
       return;
     }
+    // Skip a new cycle while the previous request is still running.
     if (refreshInFlight) {
       return;
     }
     refreshInFlight = true;
     const shouldScroll = forceScroll || isNearBottom();
     try {
+      // Bypass browser caches so new records appear on the next cycle.
       const response = await fetch(window.location.href, {
         cache: "no-store",
         headers: {
@@ -58,6 +60,7 @@
         pageHtml,
         "text/html"
       );
+      // Update only dynamic sections so open forms keep their values.
       const nextList = nextDocument.getElementById("message-list");
       if (nextList && nextList.innerHTML !== messageList.innerHTML) {
         const hadRequest = Boolean(
@@ -67,6 +70,7 @@
         const hasRequest = Boolean(
           messageList.querySelector(".join-request-card")
         );
+        // Keep newly arrived requests visible at the top of the board.
         if (hasRequest && !hadRequest) {
           messageList.scrollTop = 0;
         } else if (shouldScroll) {
@@ -158,6 +162,7 @@
       refreshDynamicContent(true);
     });
   }
+  // Poll current server data every five seconds.
   window.setInterval(function () {
     refreshDynamicContent(false);
   }, 5000);

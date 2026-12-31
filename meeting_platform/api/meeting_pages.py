@@ -119,12 +119,15 @@ def register_meeting_page_routes(app: Flask) -> None:
         if actor_id is None:
             return redirect(url_for("login_page"))
         usernames: list[str] = _usernames(request.form.get("usernames", ""))
+        # Reject an empty batch before loading the meeting.
         if not usernames:
             flash("请输入至少一个用户名。", "error")
             return redirect(url_for("index"))
         try:
-            result: BatchMemberResult = get_services().meetings.add_members_by_usernames(
-                actor_id, meeting_id, usernames
+            result: BatchMemberResult = (
+                get_services().meetings.add_members_by_usernames(
+                    actor_id, meeting_id, usernames
+                )
             )
         except DomainError as error:
             flash(str(error), "error")
@@ -134,6 +137,7 @@ def register_meeting_page_routes(app: Flask) -> None:
                 parts.append(f"已在会议中：{', '.join(result.existing)}。")
             if result.missing:
                 parts.append(f"未找到：{', '.join(result.missing)}。")
+            # Report both successful and skipped names in one result.
             category: str = "success" if result.added else "error"
             flash(" ".join(parts), category)
         return redirect(url_for("index"))

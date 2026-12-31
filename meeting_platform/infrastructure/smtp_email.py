@@ -41,12 +41,14 @@ class SmtpEmailSender(EmailSender):
             raise EmailDeliveryError("SMTP 尚未配置，请设置环境变量。")
         if self._security not in {"starttls", "ssl", "none"}:
             raise EmailDeliveryError("SMTP_SECURITY 配置无效。")
+        # Build a plain-text message from the environment-backed sender.
         message: EmailMessage = EmailMessage()
         message["From"] = self._sender
         message["To"] = to
         message["Subject"] = subject
         message.set_content(body)
         try:
+            # Choose implicit SSL or a standard SMTP connection.
             if self._security == "ssl":
                 server: smtplib.SMTP = smtplib.SMTP_SSL(
                     self._host, self._port, timeout=10
@@ -54,12 +56,15 @@ class SmtpEmailSender(EmailSender):
             else:
                 server = smtplib.SMTP(self._host, self._port, timeout=10)
             with server:
+                # Upgrade the plain connection when STARTTLS is configured.
                 if self._security == "starttls":
                     server.ehlo()
                     server.starttls()
                     server.ehlo()
+                # Authenticate only when SMTP credentials were provided.
                 if self._username:
                     server.login(self._username, self._password)
                 server.send_message(message)
+        # Convert delivery failures into a user-facing domain error.
         except (OSError, smtplib.SMTPException) as error:
             raise EmailDeliveryError("验证码邮件发送失败，请稍后再试。") from error

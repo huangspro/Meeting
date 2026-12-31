@@ -39,6 +39,7 @@ class CsvTable:
 
         with self._lock:
             self._path.parent.mkdir(parents=True, exist_ok=True)
+            # Create a header-only file so every table has a stable schema.
             if not self._path.exists():
                 self._write_unlocked([])
 
@@ -90,6 +91,7 @@ class CsvTable:
     def _write_unlocked(self, rows: list[dict[str, str]]) -> None:
         """Writes a full table through a temporary file."""
 
+        # Write through a temporary file before replacing the active table.
         temporary_path: Path = self._path.with_name(f".{self._path.name}.tmp")
         with temporary_path.open("w", encoding="utf-8", newline="") as handle:
             writer: csv.DictWriter = csv.DictWriter(handle, fieldnames=self._fieldnames)

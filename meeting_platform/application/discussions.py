@@ -146,6 +146,7 @@ class CommentService:
             original_name: str = self._safe_original_name(upload.name)
             stored_name: str = self._stored_name(original_name)
             content_type: str = upload.content_type or "application/octet-stream"
+            # Write file bytes under the issue folder before saving metadata.
             self._attachment_store.save(comment.issue_id, stored_name, upload.content)
             attachment: Attachment = Attachment.create(
                 issue_id=comment.issue_id,
@@ -158,6 +159,7 @@ class CommentService:
             )
             try:
                 self._attachments.save(attachment)
+            # Remove the stored file if metadata persistence fails.
             except Exception:
                 self._attachment_store.delete(comment.issue_id, stored_name)
                 raise
@@ -169,6 +171,7 @@ class CommentService:
             return
         if self._attachments is None or self._attachment_store is None:
             raise RuntimeError("附件存储尚未配置。")
+        # Bound one message to keep local uploads predictable.
         if len(uploads) > 20:
             raise ValidationError("一条消息最多可包含 20 个附件。")
         for upload in uploads:
@@ -184,6 +187,7 @@ class CommentService:
             for attachment in self._attachments.list()
             if attachment.comment_id == comment_id
         ]
+        # Delete both the stored file and its CSV metadata.
         for attachment in attachments:
             self._attachment_store.delete(attachment.issue_id, attachment.stored_name)
             self._attachments.delete(attachment.id)
@@ -197,7 +201,7 @@ class CommentService:
             raise ValidationError("附件文件名无效。")
         if len(name) > 255:
             suffix: str = Path(name).suffix[:20]
-            name = f"{name[:255 - len(suffix)]}{suffix}"
+            name = f"{name[: 255 - len(suffix)]}{suffix}"
         return name
 
     @staticmethod
@@ -206,9 +210,7 @@ class CommentService:
 
         suffix: str = Path(original_name).suffix
         safe_suffix: str = (
-            suffix.lower()
-            if re.fullmatch(r"\.[a-z0-9]{1,10}", suffix.lower())
-            else ""
+            suffix.lower() if re.fullmatch(r"\.[a-z0-9]{1,10}", suffix.lower()) else ""
         )
         return f"{new_id()}{safe_suffix}"
 

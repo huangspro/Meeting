@@ -23,8 +23,7 @@ def _meeting_view(
     return {
         "meeting": meeting,
         "root_visible": (
-            services.issues.get_if_visible(member_id, meeting.root_issue_id)
-            is not None
+            services.issues.get_if_visible(member_id, meeting.root_issue_id) is not None
         ),
         "is_owner": meeting.created_by == member_id,
     }

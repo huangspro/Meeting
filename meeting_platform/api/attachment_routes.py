@@ -40,8 +40,8 @@ def register_attachment_routes(app: Flask) -> None:
             actor_id, issue_id, attachment_id
         )
         force_download: bool = request.args.get("download") == "1"
-        inline: bool = (
-            not force_download and _may_display_inline(attachment.content_type)
+        inline: bool = not force_download and _may_display_inline(
+            attachment.content_type
         )
         return send_file(
             path,

@@ -56,9 +56,10 @@ def _register(client: FlaskClient, username: str) -> Response:
             "password": "password123",
         },
     )
-    if response.status_code != 302 or "/register/verify" not in response.headers[
-        "Location"
-    ]:
+    if (
+        response.status_code != 302
+        or "/register/verify" not in response.headers["Location"]
+    ):
         return response
     sender: RecordingEmailSender = client.application.extensions["email_sender"]
     return client.post("/register/verify", data={"code": sender.last_code()})
@@ -393,7 +394,9 @@ class WebInterfaceTests(unittest.TestCase):
                 data={"username": "other", "return_issue_id": root_id},
                 follow_redirects=True,
             )
-            self.assertIn("只有议题创建者可以执行此操作", denied_add.get_data(as_text=True))
+            self.assertIn(
+                "只有议题创建者可以执行此操作", denied_add.get_data(as_text=True)
+            )
 
     def test_meeting_search_requests_and_member_forms(self) -> None:
         """Checks meeting search, entry requests, and owner member forms."""
@@ -467,7 +470,9 @@ class WebInterfaceTests(unittest.TestCase):
                 f"/meetings/{meeting.id}/join-requests/{request_id}/approve",
                 follow_redirects=True,
             )
-            self.assertIn("只有会议创建者可以执行此操作", forbidden.get_data(as_text=True))
+            self.assertIn(
+                "只有会议创建者可以执行此操作", forbidden.get_data(as_text=True)
+            )
             approved: Response = owner_client.post(
                 f"/meetings/{meeting.id}/join-requests/{request_id}/approve",
                 data={"return_issue_id": child.id},
@@ -481,7 +486,9 @@ class WebInterfaceTests(unittest.TestCase):
                     as_text=True
                 ),
             )
-            self.assertIn(searcher.id, services.meetings.get(owner.id, meeting.id).member_ids)
+            self.assertIn(
+                searcher.id, services.meetings.get(owner.id, meeting.id).member_ids
+            )
 
             reject_client: FlaskClient = app.test_client()
             _register(reject_client, "rejectee")
@@ -564,7 +571,9 @@ class WebInterfaceTests(unittest.TestCase):
 
             access_redirect: Response = member_client.get(f"/issues/{root_id}")
             self.assertEqual(access_redirect.status_code, 302)
-            self.assertIn(f"/issues/{root_id}/join", access_redirect.headers["Location"])
+            self.assertIn(
+                f"/issues/{root_id}/join", access_redirect.headers["Location"]
+            )
             join_page: Response = member_client.get(f"/issues/{root_id}/join")
             self.assertIn("申请加入此议题", join_page.get_data(as_text=True))
 
@@ -588,7 +597,9 @@ class WebInterfaceTests(unittest.TestCase):
                 f"/issues/{root_id}/join-requests/{request_id}/approve",
                 follow_redirects=True,
             )
-            self.assertIn("只有议题创建者可以执行此操作", forbidden.get_data(as_text=True))
+            self.assertIn(
+                "只有议题创建者可以执行此操作", forbidden.get_data(as_text=True)
+            )
 
             approved: Response = owner_client.post(
                 f"/issues/{root_id}/join-requests/{request_id}/approve",
@@ -679,7 +690,9 @@ class WebInterfaceTests(unittest.TestCase):
                 follow_redirects=True,
             )
             self.assertIn("成员已移除", removed.get_data(as_text=True))
-            self.assertNotIn(member.id, services.issues.get(owner.id, root_id).member_ids)
+            self.assertNotIn(
+                member.id, services.issues.get(owner.id, root_id).member_ids
+            )
 
     def test_multiple_attachments_are_reviewable_and_deleted_with_message(self) -> None:
         """Checks issue-folder storage, attachment links, access, and cleanup."""
@@ -778,8 +791,6 @@ class WebInterfaceTests(unittest.TestCase):
                 follow_redirects=True,
             )
             self.assertIn("消息已删除", deleted.get_data(as_text=True))
-            self.assertEqual(
-                services.attachments.list_for_issue(owner.id, root_id), []
-            )
+            self.assertEqual(services.attachments.list_for_issue(owner.id, root_id), [])
             self.assertEqual(list(issue_folder.iterdir()), [])
             self.assertEqual(CsvStorage(data_directory).attachments.list(), [])

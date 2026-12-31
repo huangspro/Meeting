@@ -54,16 +54,20 @@ class AuthService:
             )
         """
 
+        # Normalize account identifiers before checking stored records.
         clean_username: str = username.strip().lower()
         clean_name: str = display_name.strip()
         clean_email: str = email.strip().lower()
+        # Validate fields before hashing the password.
         self._validate_registration(clean_username, clean_name, clean_email, password)
         self._ensure_registration_available(clean_username, clean_email)
 
+        # Store a salted hash instead of the plain password.
         password_hash: str = self._hasher.hash(password)
         member: Member = Member.create(
             clean_username, clean_name, clean_email, password_hash
         )
+        # Save the member first, then record the registration event.
         self._members.save(member)
         events: list[DomainEvent] = member.pull_events()
         self._dispatcher.dispatch(events)
@@ -83,7 +87,9 @@ class AuthService:
         clean_email: str = email.strip().lower()
         self._validate_registration(clean_username, clean_name, clean_email, password)
         self._ensure_registration_available(clean_username, clean_email)
+        # Prepare the hash now so the plain password does not enter the session.
         password_hash: str = self._hasher.hash(password)
+        # Send the registration code only after all form checks pass.
         self._require_verification().send_code(
             clean_email, VerificationPurpose.REGISTER
         )
@@ -102,11 +108,15 @@ class AuthService:
         clean_username: str = username.strip().lower()
         clean_name: str = display_name.strip()
         clean_email: str = email.strip().lower()
+        # Validate the stored profile before consuming the one-time code.
         self._validate_profile(clean_username, clean_name, clean_email)
+        # Recheck uniqueness in case another registration finished meanwhile.
         self._ensure_registration_available(clean_username, clean_email)
+        # The code is consumed before the account is created.
         self._require_verification().verify_code(
             clean_email, VerificationPurpose.REGISTER, code
         )
+        # Create the verified account using the session-held password hash.
         member: Member = Member.create(
             clean_username, clean_name, clean_email, password_hash
         )
@@ -143,6 +153,7 @@ class AuthService:
         self._require_verification().verify_code(
             member.email, VerificationPurpose.PASSWORD_RESET, code
         )
+        # Replace the old hash only after the reset code is accepted.
         member.change_password(self._hasher.hash(new_password))
         self._members.save(member)
         self._dispatcher.dispatch(member.pull_events())
@@ -157,9 +168,11 @@ class AuthService:
         """Changes a signed-in member's password after checking the old one."""
 
         member: Member = require_member(self._members, member_id)
+        # Verify the current password before changing the stored hash.
         if not self._hasher.verify(current_password, member.password_hash):
             raise AuthenticationError("当前密码错误。")
         self._validate_new_password(new_password)
+        # Replace the hash, then save and publish the change event.
         member.change_password(self._hasher.hash(new_password))
         self._members.save(member)
         self._dispatcher.dispatch(member.pull_events())
@@ -177,6 +190,7 @@ class AuthService:
         matches: list[Member] = [
             item for item in all_members if item.username.casefold() == clean_username
         ]
+        # Return the same error for unknown users and wrong passwords.
         if not matches:
             raise AuthenticationError("用户名或密码错误。")
         member: Member = matches[0]
@@ -262,6 +276,7 @@ class AuthService:
             or member.email.casefold() == email.casefold()
             for member in existing_members
         )
+        # Username and email must be unique across all accounts.
         if taken:
             raise ValidationError("用户名或邮箱已被注册。")
 

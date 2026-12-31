@@ -321,9 +321,7 @@ def register_issue_action_routes(app: Flask) -> None:
         def action() -> str:
             """Approves the request."""
 
-            get_services().issues.approve_join_request(
-                actor_id, issue_id, request_id
-            )
+            get_services().issues.approve_join_request(actor_id, issue_id, request_id)
             return issue_id
 
         return finish_issue_action(action, "已同意加入申请。", issue_id)
@@ -337,9 +335,7 @@ def register_issue_action_routes(app: Flask) -> None:
         def action() -> str:
             """Rejects the request."""
 
-            get_services().issues.reject_join_request(
-                actor_id, issue_id, request_id
-            )
+            get_services().issues.reject_join_request(actor_id, issue_id, request_id)
             return issue_id
 
         return finish_issue_action(action, "已拒绝加入申请。", issue_id)

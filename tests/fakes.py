@@ -23,9 +23,7 @@ class RecordingEmailSender(EmailSender):
     def last_code(self) -> str:
         """Returns the six-digit code from the latest message."""
 
-        match: re.Match[str] | None = re.search(
-            r"\b(\d{6})\b", self.messages[-1][2]
-        )
+        match: re.Match[str] | None = re.search(r"\b(\d{6})\b", self.messages[-1][2])
         if match is None:
             raise AssertionError("No six-digit code found.")
         return match.group(1)

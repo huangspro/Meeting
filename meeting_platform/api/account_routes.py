@@ -59,6 +59,7 @@ def register_account_routes(app: Flask) -> None:
                 ),
                 400,
             )
+        # Keep only the password hash and validated profile in the signed session.
         session["pending_registration"] = {
             **form,
             "password_hash": password_hash,
@@ -109,6 +110,7 @@ def register_account_routes(app: Flask) -> None:
                 ),
                 400,
             )
+        # Replace pending data with the authenticated member session.
         session.clear()
         session["member_id"] = member.id
         flash("邮箱验证成功，账号已创建。", "success")
@@ -154,6 +156,7 @@ def register_account_routes(app: Flask) -> None:
                 ),
                 400,
             )
+        # Limit the reset form to the email that received the code.
         session["reset_email"] = email.lower()
         flash("重置密码验证码已发送。", "success")
         return redirect(url_for("reset_password_page"))
@@ -184,6 +187,7 @@ def register_account_routes(app: Flask) -> None:
         new_password: str = request.form.get("new_password", "")
         confirm_password: str = request.form.get("confirm_password", "")
         error: str = ""
+        # Reject mismatched password confirmation before consuming the code.
         if new_password != confirm_password:
             error = "两次输入的密码不一致。"
         else:
@@ -205,6 +209,7 @@ def register_account_routes(app: Flask) -> None:
                 ),
                 400,
             )
+        # Clear reset context after the password is saved.
         session.pop("reset_email", None)
         flash("密码已重置，请使用新密码登录。", "success")
         return redirect(url_for("login_page"))
@@ -217,9 +222,7 @@ def register_account_routes(app: Flask) -> None:
         if not email:
             return redirect(url_for("forgot_password_page"))
         try:
-            get_services().auth.resend_code(
-                email, VerificationPurpose.PASSWORD_RESET
-            )
+            get_services().auth.resend_code(email, VerificationPurpose.PASSWORD_RESET)
         except DomainError as error:
             flash(str(error), "error")
         else:
@@ -251,6 +254,7 @@ def register_account_routes(app: Flask) -> None:
         new_password: str = request.form.get("new_password", "")
         confirm_password: str = request.form.get("confirm_password", "")
         error: str = ""
+        # Check confirmation before verifying the current password.
         if new_password != confirm_password:
             error = "两次输入的密码不一致。"
         else:
