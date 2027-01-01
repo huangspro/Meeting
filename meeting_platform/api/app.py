@@ -13,12 +13,14 @@ from meeting_platform.application.activity import ActivityEventHandler
 from meeting_platform.application.attachments import AttachmentService
 from meeting_platform.application.auth import AuthService
 from meeting_platform.application.conclusions import ConclusionService
+from meeting_platform.application.deletion import DeletionService
 from meeting_platform.application.discussions import (
     CommentService,
     PollService,
 )
 from meeting_platform.application.dispatcher import EventDispatcher
 from meeting_platform.application.issues import IssueService
+from meeting_platform.application.meeting_export import MeetingArchiveService
 from meeting_platform.application.meetings import MeetingService
 from meeting_platform.application.ports import EmailSender
 from meeting_platform.application.verification import VerificationCodeService
@@ -58,6 +60,12 @@ def _error_status(error: DomainError) -> int:
     return 400
 
 
+def _registration_mode(value: object) -> int:
+    """Returns registration mode 1 or 2, defaulting to email verification."""
+
+    return 2 if str(value).strip() == "2" else 1
+
+
 def create_app(
     test_config: dict[str, object] | None = None,
 ) -> Flask:
@@ -82,9 +90,13 @@ def create_app(
         SMTP_PASSWORD=os.environ.get("MEETING_SMTP_PASSWORD", ""),
         SMTP_FROM=os.environ.get("MEETING_SMTP_FROM", ""),
         SMTP_SECURITY=os.environ.get("MEETING_SMTP_SECURITY", ""),
+        REGISTRATION_MODE=os.environ.get("MEETING_REGISTRATION_MODE", "1"),
     )
     if test_config is not None:
         app.config.update(test_config)
+    app.config["REGISTRATION_MODE"] = _registration_mode(
+        app.config["REGISTRATION_MODE"]
+    )
 
     data_directory: Path = Path(str(app.config["DATA_DIR"]))
     attachments_directory: Path = Path(
@@ -149,6 +161,26 @@ def create_app(
         conclusions=ConclusionService(storage.issues, storage.conclusions, dispatcher),
         attachments=AttachmentService(
             storage.issues, storage.attachments, attachment_store
+        ),
+        deletion=DeletionService(
+            storage.meetings,
+            storage.issues,
+            storage.comments,
+            storage.polls,
+            storage.conclusions,
+            storage.join_requests,
+            storage.meeting_join_requests,
+            storage.attachments,
+            attachment_store,
+        ),
+        archives=MeetingArchiveService(
+            storage.members,
+            storage.meetings,
+            storage.issues,
+            storage.comments,
+            storage.polls,
+            storage.conclusions,
+            storage.attachments,
         ),
     )
     app.extensions["services"] = services

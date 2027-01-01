@@ -62,6 +62,10 @@ class MeetingRepository(ABC):
     def save(self, meeting: Meeting) -> None:
         """Creates or updates a meeting."""
 
+    @abstractmethod
+    def delete(self, meeting_id: str) -> None:
+        """Deletes a meeting."""
+
 
 class MeetingJoinRequestRepository(ABC):
     """Stores requests from members to enter meetings."""
@@ -78,6 +82,10 @@ class MeetingJoinRequestRepository(ABC):
     def save(self, request: MeetingJoinRequest) -> None:
         """Creates or updates a meeting request."""
 
+    @abstractmethod
+    def delete(self, request_id: str) -> None:
+        """Deletes a meeting request."""
+
 
 class IssueRepository(ABC):
     """Stores issues."""
@@ -93,6 +101,10 @@ class IssueRepository(ABC):
     @abstractmethod
     def save(self, issue: Issue) -> None:
         """Creates or updates an issue."""
+
+    @abstractmethod
+    def delete(self, issue_id: str) -> None:
+        """Deletes an issue."""
 
 
 class CommentRepository(ABC):
@@ -150,6 +162,10 @@ class JoinRequestRepository(ABC):
     def save(self, join_request: JoinRequest) -> None:
         """Creates or updates a join request."""
 
+    @abstractmethod
+    def delete(self, request_id: str) -> None:
+        """Deletes a join request."""
+
 
 class AttachmentRepository(ABC):
     """Stores attachment metadata."""
@@ -185,6 +201,10 @@ class ConclusionRepository(ABC):
     @abstractmethod
     def save(self, conclusion: Conclusion) -> None:
         """Creates or updates a conclusion."""
+
+    @abstractmethod
+    def delete(self, conclusion_id: str) -> None:
+        """Deletes a conclusion."""
 
 
 class ActivityRepository(ABC):

@@ -2,7 +2,16 @@
 
 """Account security browser routes."""
 
-from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask import (
+    Flask,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 
 from meeting_platform.api.web_helpers import get_services, session_member_id
 from meeting_platform.domain.entities import Member
@@ -40,7 +49,13 @@ def register_account_routes(app: Flask) -> None:
 
         if session_member_id() is not None:
             return redirect(url_for("index"))
-        return render_template("auth.html", mode="register", error="", form={})
+        return render_template(
+            "auth.html",
+            mode="register",
+            error="",
+            form={},
+            registration_mode=current_app.config["REGISTRATION_MODE"],
+        )
 
     @app.post("/register")
     def register_form() -> object:
@@ -48,6 +63,29 @@ def register_account_routes(app: Flask) -> None:
 
         form: dict[str, str] = _registration_form()
         password: str = request.form.get("password", "")
+        if current_app.config["REGISTRATION_MODE"] == 2:
+            try:
+                member: Member = get_services().auth.register(
+                    form["username"],
+                    form["display_name"],
+                    form["email"],
+                    password,
+                )
+            except DomainError as error:
+                return (
+                    render_template(
+                        "auth.html",
+                        mode="register",
+                        error=str(error),
+                        form=form,
+                        registration_mode=2,
+                    ),
+                    400,
+                )
+            session.clear()
+            session["member_id"] = member.id
+            flash("账号已创建。", "success")
+            return redirect(url_for("index"))
         try:
             password_hash: str = get_services().auth.prepare_registration(
                 form["username"], form["display_name"], form["email"], password
@@ -55,7 +93,11 @@ def register_account_routes(app: Flask) -> None:
         except DomainError as error:
             return (
                 render_template(
-                    "auth.html", mode="register", error=str(error), form=form
+                    "auth.html",
+                    mode="register",
+                    error=str(error),
+                    form=form,
+                    registration_mode=1,
                 ),
                 400,
             )
@@ -71,6 +113,8 @@ def register_account_routes(app: Flask) -> None:
     def register_verify_page() -> object:
         """Shows the registration code form."""
 
+        if current_app.config["REGISTRATION_MODE"] != 1:
+            return redirect(url_for("register_page"))
         pending: dict[str, str] | None = _pending_registration()
         if pending is None:
             return redirect(url_for("register_page"))
@@ -87,6 +131,8 @@ def register_account_routes(app: Flask) -> None:
     def register_verify_form() -> object:
         """Verifies the code and creates the account."""
 
+        if current_app.config["REGISTRATION_MODE"] != 1:
+            return redirect(url_for("register_page"))
         pending: dict[str, str] | None = _pending_registration()
         if pending is None:
             return redirect(url_for("register_page"))
@@ -120,6 +166,8 @@ def register_account_routes(app: Flask) -> None:
     def register_code_resend() -> object:
         """Sends another registration code."""
 
+        if current_app.config["REGISTRATION_MODE"] != 1:
+            return redirect(url_for("register_page"))
         pending: dict[str, str] | None = _pending_registration()
         if pending is None:
             return redirect(url_for("register_page"))

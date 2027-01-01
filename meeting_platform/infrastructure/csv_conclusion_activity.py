@@ -56,6 +56,11 @@ class CsvConclusionRepository(ConclusionRepository):
         }
         self._table.upsert(conclusion.id, row)
 
+    def delete(self, conclusion_id: str) -> None:
+        """Deletes a conclusion."""
+
+        self._table.delete(conclusion_id)
+
     @staticmethod
     def _from_row(row: dict[str, str]) -> Conclusion:
         """Builds a conclusion from a CSV row."""

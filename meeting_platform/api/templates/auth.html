@@ -25,7 +25,11 @@
       </h2>
       <p class="muted">
         {% if mode == "register" %}
-          提交信息后，我们会向邮箱发送 6 位验证码。
+          {% if registration_mode == 2 %}
+            当前为直接注册模式，无需邮箱验证。
+          {% else %}
+            提交信息后，我们会向邮箱发送 6 位验证码。
+          {% endif %}
         {% elif mode == "forgot" %}
           输入注册邮箱以获取密码重置验证码。
         {% else %}
@@ -79,7 +83,9 @@
         {% endif %}
 
         <button class="primary-button full" type="submit">
-          {% if mode == "register" %}发送验证码{% elif mode == "forgot" %}发送重置验证码{% else %}登录{% endif %}
+          {% if mode == "register" %}
+            {% if registration_mode == 2 %}注册{% else %}发送验证码{% endif %}
+          {% elif mode == "forgot" %}发送重置验证码{% else %}登录{% endif %}
         </button>
       </form>
 

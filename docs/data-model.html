@@ -516,6 +516,13 @@
                 <code>_events</code>. This field is not stored in CSV files.
               </p>
             </div>
+            <div class="callout">
+              <h3>Archive JSON</h3>
+              <p>
+                Archives reuse the same IDs and relationships. Generation does
+                not change stored records.
+              </p>
+            </div>
           </div>
         </section>
 
@@ -940,7 +947,8 @@
           <h2>Repository Data Interfaces</h2>
           <p>
             Repository interfaces separate business code from CSV files. Each
-            repository supports reads and record saves.
+            repository supports reads and record saves. Meeting, issue,
+            conclusion, and request repositories also support deletion.
           </p>
           <div class="repo-grid">
             <div class="repo-card">

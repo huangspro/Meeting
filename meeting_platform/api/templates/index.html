@@ -174,7 +174,7 @@
           </div>
           {% if item.is_owner %}
             <details class="meeting-owner-tools">
-              <summary>添加成员</summary>
+              <summary>管理会议</summary>
               <form class="meeting-owner-form" method="post"
                     action="{{ url_for('meeting_member_add', meeting_id=item.meeting.id) }}">
                 <label for="member-{{ item.meeting.id }}">用户名</label>
@@ -193,6 +193,17 @@
                   批量添加
                 </button>
               </form>
+              <div class="meeting-owner-actions">
+                <a class="secondary-button small"
+                   href="{{ url_for('meeting_archive', meeting_id=item.meeting.id) }}">
+                  下载归档 JSON
+                </a>
+                <form method="post"
+                      action="{{ url_for('meeting_delete', meeting_id=item.meeting.id) }}"
+                      onsubmit="return confirm('确认删除此会议及全部议题？');">
+                  <button class="text-danger" type="submit">删除会议</button>
+                </form>
+              </div>
             </details>
           {% endif %}
           <div class="meeting-card-footer">

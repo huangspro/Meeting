@@ -2,6 +2,7 @@
 
 """Flask browser interface tests."""
 
+import json
 import unittest
 from io import BytesIO
 from pathlib import Path
@@ -12,6 +13,7 @@ from flask.testing import FlaskClient
 
 from meeting_platform.api.app import create_app
 from meeting_platform.api.services import AppServices
+from meeting_platform.application.ports import IncomingAttachment
 from meeting_platform.domain.entities import (
     Issue,
     Meeting,
@@ -25,7 +27,7 @@ from meeting_platform.infrastructure.csv_repositories import CsvStorage
 from tests.fakes import RecordingEmailSender
 
 
-def _test_app(data_directory: str) -> Flask:
+def _test_app(data_directory: str, registration_mode: int = 1) -> Flask:
     """Creates a test app with a recording email sender."""
 
     return create_app(
@@ -33,6 +35,7 @@ def _test_app(data_directory: str) -> Flask:
             "DATA_DIR": data_directory,
             "SECRET_KEY": "test",
             "EMAIL_SENDER": RecordingEmailSender(),
+            "REGISTRATION_MODE": registration_mode,
         }
     )
 
@@ -67,6 +70,193 @@ def _register(client: FlaskClient, username: str) -> Response:
 
 class WebInterfaceTests(unittest.TestCase):
     """Tests browser routes and form actions."""
+
+    def test_registration_mode_two_skips_email_verification(self) -> None:
+        """Registers and signs in directly in mode two."""
+
+        print("[test_web] direct registration mode")
+        with TemporaryDirectory() as data_directory:
+            app: Flask = _test_app(data_directory, registration_mode=2)
+            client: FlaskClient = app.test_client()
+            page: Response = client.get("/register")
+            self.assertIn("无需邮箱验证", page.get_data(as_text=True))
+            registered: Response = client.post(
+                "/register",
+                data={
+                    "username": "direct",
+                    "display_name": "Direct User",
+                    "email": "direct@example.com",
+                    "password": "password123",
+                },
+            )
+            self.assertEqual(registered.status_code, 302)
+            self.assertEqual(registered.headers["Location"], "/")
+            self.assertEqual(client.get("/").status_code, 200)
+            sender: RecordingEmailSender = app.extensions["email_sender"]
+            self.assertEqual(sender.messages, [])
+
+    def test_archive_meeting_and_delete_permissions(self) -> None:
+        """Checks JSON archive download and cascading meeting deletion."""
+
+        print("[test_web] meeting archive and deletion")
+        with TemporaryDirectory() as data_directory:
+            app: Flask = _test_app(data_directory)
+            owner_client: FlaskClient = app.test_client()
+            _register(owner_client, "owner")
+            owner_client.post(
+                "/meetings/new",
+                data={
+                    "title": "Archive Meeting",
+                    "description": "Archive test",
+                    "scheduled_start": "2027-01-02T10:00",
+                    "location": "Room A",
+                    "duration_minutes": "30",
+                },
+            )
+            services: AppServices = _services(app)
+            owner: Member = services.auth.find_by_username("owner")
+            meeting: Meeting = services.meetings.list_for_member(owner.id)[0]
+            child: Issue = services.issues.create_sub_issue(
+                owner.id,
+                meeting.id,
+                meeting.root_issue_id,
+                "Archive Child",
+                "Child for archive",
+            )
+            services.comments.add(owner.id, child.id, "question", "Archive message")
+            services.polls.create(owner.id, child.id, "Archive poll?", ["Yes", "No"])
+
+            member_client: FlaskClient = app.test_client()
+            _register(member_client, "member")
+            member: Member = services.auth.find_by_username("member")
+            services.meetings.add_member(owner.id, meeting.id, member.id)
+
+            forbidden: Response = member_client.get(f"/meetings/{meeting.id}/archive")
+            self.assertEqual(forbidden.status_code, 403)
+            archive: Response = owner_client.get(f"/meetings/{meeting.id}/archive")
+            self.assertEqual(archive.status_code, 200)
+            self.assertIn(
+                f"meeting-{meeting.id}.json",
+                archive.headers["Content-Disposition"],
+            )
+            data: dict[str, object] = json.loads(archive.get_data(as_text=True))
+            self.assertEqual(data["format"], "meeting-archive")
+            self.assertEqual(data["meeting"]["id"], meeting.id)
+            tree: dict[str, object] = data["issue_tree"]
+            self.assertEqual(tree["children"][0]["id"], child.id)
+            child_data: dict[str, object] = next(
+                item for item in data["issues"] if item["id"] == child.id
+            )
+            self.assertEqual(child_data["comments"][0]["text"], "Archive message")
+            self.assertEqual(child_data["polls"][0]["question"], "Archive poll?")
+            self.assertIsNotNone(CsvStorage(data_directory).issues.get(child.id))
+
+            denied_delete: Response = member_client.post(
+                f"/meetings/{meeting.id}/delete", follow_redirects=True
+            )
+            self.assertIn("只有会议创建者", denied_delete.get_data(as_text=True))
+            self.assertIsNotNone(CsvStorage(data_directory).meetings.get(meeting.id))
+            deleted: Response = owner_client.post(
+                f"/meetings/{meeting.id}/delete", follow_redirects=True
+            )
+            self.assertIn("会议已删除", deleted.get_data(as_text=True))
+            storage: CsvStorage = CsvStorage(data_directory)
+            self.assertIsNone(storage.meetings.get(meeting.id))
+            self.assertIsNone(storage.issues.get(meeting.root_issue_id))
+            self.assertIsNone(storage.issues.get(child.id))
+            self.assertEqual(storage.comments.list(), [])
+            self.assertEqual(storage.polls.list(), [])
+
+    def test_issue_delete_permissions_and_subtree_cleanup(self) -> None:
+        """Checks issue creator and meeting creator deletion rights."""
+
+        print("[test_web] issue deletion permissions")
+        with TemporaryDirectory() as data_directory:
+            app: Flask = _test_app(data_directory)
+            owner_client: FlaskClient = app.test_client()
+            _register(owner_client, "owner")
+            owner_client.post(
+                "/meetings/new",
+                data={
+                    "title": "Issue Delete Meeting",
+                    "description": "Issue deletion",
+                    "scheduled_start": "2027-01-02T10:00",
+                    "location": "Room A",
+                    "duration_minutes": "30",
+                },
+            )
+            services: AppServices = _services(app)
+            owner: Member = services.auth.find_by_username("owner")
+            meeting: Meeting = services.meetings.list_for_member(owner.id)[0]
+            member_client: FlaskClient = app.test_client()
+            _register(member_client, "member")
+            member: Member = services.auth.find_by_username("member")
+            services.meetings.add_member(owner.id, meeting.id, member.id)
+            services.issues.add_member(
+                owner.id,
+                meeting.root_issue_id,
+                member.id,
+                {IssuePermission.VIEW, IssuePermission.CREATE_SUB_ISSUE},
+            )
+            child: Issue = services.issues.create_sub_issue(
+                member.id,
+                meeting.id,
+                meeting.root_issue_id,
+                "Member Child",
+                "Owned by member",
+            )
+            grandchild: Issue = services.issues.create_sub_issue(
+                member.id,
+                meeting.id,
+                child.id,
+                "Member Grandchild",
+                "Nested issue",
+            )
+            attachment_comment = services.comments.add(
+                member.id,
+                child.id,
+                "data_supplement",
+                "Nested files",
+                attachments=[IncomingAttachment("nested.txt", "text/plain", b"nested")],
+            )
+            services.polls.create(member.id, child.id, "Nested poll?", ["Yes", "No"])
+            attachment = CsvStorage(data_directory).attachments.list()[0]
+            file_path: Path = (
+                Path(data_directory) / "attachments" / child.id / attachment.stored_name
+            )
+            self.assertTrue(file_path.is_file())
+
+            deleted_child: Response = member_client.post(
+                f"/issues/{child.id}/delete", follow_redirects=True
+            )
+            self.assertIn("议题及其子议题已删除", deleted_child.get_data(as_text=True))
+            storage: CsvStorage = CsvStorage(data_directory)
+            self.assertIsNone(storage.issues.get(child.id))
+            self.assertIsNone(storage.issues.get(grandchild.id))
+            self.assertIsNone(storage.comments.get(attachment_comment.id))
+            self.assertEqual(storage.polls.list(), [])
+            self.assertEqual(storage.attachments.list(), [])
+            self.assertFalse(file_path.exists())
+            root: Issue = services.issues.get(owner.id, meeting.root_issue_id)
+            self.assertNotIn(child.id, root.child_ids)
+
+            second_child: Issue = services.issues.create_sub_issue(
+                member.id,
+                meeting.id,
+                meeting.root_issue_id,
+                "Owner Deletes",
+                "Deleted by meeting creator",
+            )
+            owner_deleted: Response = owner_client.post(
+                f"/issues/{second_child.id}/delete", follow_redirects=True
+            )
+            self.assertIn("议题及其子议题已删除", owner_deleted.get_data(as_text=True))
+            self.assertIsNone(CsvStorage(data_directory).issues.get(second_child.id))
+
+            root_denied: Response = owner_client.post(
+                f"/issues/{meeting.root_issue_id}/delete", follow_redirects=True
+            )
+            self.assertIn("不能单独删除根议题", root_denied.get_data(as_text=True))
 
     def test_email_codes_and_password_management(self) -> None:
         """Checks registration OTP, password change, and password reset."""

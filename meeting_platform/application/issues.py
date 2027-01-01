@@ -20,7 +20,11 @@ from meeting_platform.domain.enums import (
     IssueStatus,
     JoinRequestStatus,
 )
-from meeting_platform.domain.errors import ConflictError, NotFoundError
+from meeting_platform.domain.errors import (
+    ConflictError,
+    NotFoundError,
+    PermissionDenied,
+)
 from meeting_platform.domain.events import DomainEvent
 from meeting_platform.domain.repositories import (
     IssueRepository,
@@ -260,7 +264,8 @@ class IssueService:
         issue: Issue = require_issue(self._issues, issue_id)
         require_member(self._members, actor_id)
         meeting: Meeting = require_meeting(self._meetings, issue.meeting_id)
-        ensure_meeting_member(meeting, actor_id)
+        if actor_id not in meeting.member_ids:
+            raise PermissionDenied("该成员不属于此会议。")
         return issue
 
     def latest_join_request(

@@ -113,6 +113,11 @@ class CsvMeetingRepository(MeetingRepository):
         }
         self._table.upsert(meeting.id, row)
 
+    def delete(self, meeting_id: str) -> None:
+        """Deletes a meeting."""
+
+        self._table.delete(meeting_id)
+
     @staticmethod
     def _from_row(row: dict[str, str]) -> Meeting:
         """Builds a meeting from a CSV row."""

@@ -43,6 +43,11 @@ class CsvMeetingJoinRequestRepository(MeetingJoinRequestRepository):
         }
         self._table.upsert(request.id, row)
 
+    def delete(self, request_id: str) -> None:
+        """Deletes a meeting join request."""
+
+        self._table.delete(request_id)
+
     @staticmethod
     def _from_row(row: dict[str, str]) -> MeetingJoinRequest:
         """Builds a meeting request from a CSV row."""

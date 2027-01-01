@@ -43,6 +43,11 @@ class CsvJoinRequestRepository(JoinRequestRepository):
         }
         self._table.upsert(join_request.id, row)
 
+    def delete(self, request_id: str) -> None:
+        """Deletes an issue join request."""
+
+        self._table.delete(request_id)
+
     @staticmethod
     def _from_row(row: dict[str, str]) -> JoinRequest:
         """Builds a join request from a CSV row."""

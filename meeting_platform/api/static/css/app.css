@@ -807,6 +807,15 @@ h1 {
   font-weight: 700;
 }
 
+.meeting-owner-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
 .meeting-inline-form {
   display: flex;
   gap: 6px;

@@ -378,6 +378,14 @@
           </form>
         {% endif %}
 
+        {% if can_delete_issue %}
+          <form method="post" class="control-form"
+                action="{{ url_for('issue_delete', issue_id=issue.id) }}"
+                onsubmit="return confirm('确认删除此议题及其所有子议题？');">
+            <button class="text-danger" type="submit">删除议题及子议题</button>
+          </form>
+        {% endif %}
+
         {% if not issue_open or not (permission_values.edit or permission_values.create_sub_issue) %}
           {% if not issue_concluded or not permission_values.close %}
             {% if issue_open or not permission_values.reopen %}

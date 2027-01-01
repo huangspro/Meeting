@@ -60,15 +60,11 @@ class SmtpEmailSenderTests(unittest.TestCase):
 
         print("[test_smtp] missing configuration")
         sender: SmtpEmailSender = SmtpEmailSender("", 587, "", "", "", "")
-        with self.assertRaisesRegex(
-            EmailDeliveryError, "MEETING_SMTP_HOST"
-        ):
+        with self.assertRaisesRegex(EmailDeliveryError, "MEETING_SMTP_HOST"):
             sender.send("to@example.com", "Subject", "Body")
 
     @patch("meeting_platform.infrastructure.smtp_email.smtplib.SMTP")
-    def test_authentication_failure_has_clear_message(
-        self, smtp: MagicMock
-    ) -> None:
+    def test_authentication_failure_has_clear_message(self, smtp: MagicMock) -> None:
         """Explains SMTP username, password, and authorization-code errors."""
 
         print("[test_smtp] authentication failure")

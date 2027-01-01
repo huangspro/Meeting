@@ -6,7 +6,7 @@
 
 This project is a local Flask web application for meetings organized as an issue tree. A meeting has one root issue. Each issue has its own members, permissions, issue tree branch, messages, polls, conclusion, and lifecycle.
 
-The browser interface provides email-verified registration, login, password recovery, password changes, meeting creation, and a discussion workspace for every accessible issue. Browser pages and HTML forms perform all operations.
+The browser interface provides registration, login, password recovery, password changes, meeting creation, JSON archive download, deletion controls, and a discussion workspace for every accessible issue. Browser pages and HTML forms perform all operations.
 
 ## Meeting Workflow
 
@@ -23,6 +23,7 @@ The browser interface provides email-verified registration, login, password reco
 11. Propose and confirm the parent conclusion.
 12. Close the parent issue.
 13. Reopen an issue when needed and when its parent is open.
+14. Meeting creators can download a JSON archive or delete the complete meeting.
 
 ## Browser Pages
 
@@ -43,7 +44,9 @@ The browser interface provides email-verified registration, login, password reco
 ## Core Rules
 
 - Every meeting has exactly one root issue.
-- Registration and password reset require a 6-digit email code. Codes expire after 10 minutes and can be resent after 1 minute.
+- Only the meeting creator can delete the meeting or download its JSON archive. Archiving does not change stored records.
+- The issue creator or meeting creator may delete a non-root issue. Its child issues and related records are deleted with it.
+- Mode `1` registration and password reset require a 6-digit email code. Codes expire after 10 minutes and can be resent after 1 minute.
 - Issues can contain recursively nested sub-issues.
 - Every issue has its own members and permission map; only its creator can manage issue membership.
 - Only the meeting creator can approve meeting requests or add meeting members.
@@ -146,6 +149,7 @@ export MEETING_SMTP_USERNAME="your-smtp-username"
 export MEETING_SMTP_PASSWORD="your-smtp-password"
 export MEETING_SMTP_FROM="no-reply@example.com"
 export MEETING_SMTP_SECURITY="starttls"
+export MEETING_REGISTRATION_MODE="1"
 python3 run.py
 ```
 
@@ -154,6 +158,12 @@ Open `http://127.0.0.1:5000` in a browser.
 `MEETING_SMTP_SECURITY` accepts `starttls`, `ssl`, or `none`. Use `ssl` for SMTP over SSL, `starttls` for TLS upgrade, and `none` only for trusted local mail services.
 
 When `MEETING_SMTP_SECURITY` is omitted, port `465` uses `ssl` and other ports use `starttls`. `MEETING_SMTP_FROM` is optional when `MEETING_SMTP_USERNAME` is already a valid sender email. Export the SMTP settings before starting the server, and restart the server after changing them.
+
+`MEETING_REGISTRATION_MODE` controls account registration:
+
+- `1`: registration requires the email verification code.
+- `2`: registration creates the account immediately without email verification.
+- Other values fall back to mode `1`.
 
 
 ## Data Storage
@@ -180,8 +190,12 @@ Attachment bytes are stored in `data/attachments/<issue_id>/`; `attachments.csv`
 
 Each write creates a temporary file and then replaces the active CSV file. Repository interfaces allow the storage implementation to be replaced later.
 
+Meeting archives are generated on demand as `meeting-<meeting_id>.json` downloads. They include members, the nested issue tree, messages, polls, conclusions, and attachment metadata. Archiving does not modify CSV records or attachment files.
+
 ## Tests
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+The tests cover domain rules, application workflows, CSV persistence, email verification, password management, registration modes, JSON archives, cascading deletion, browser pages, membership requests, messages, polls, conclusions, permissions, and attachments.

@@ -61,6 +61,11 @@ class CsvIssueRepository(IssueRepository):
         }
         self._table.upsert(issue.id, row)
 
+    def delete(self, issue_id: str) -> None:
+        """Deletes an issue."""
+
+        self._table.delete(issue_id)
+
     @staticmethod
     def _from_row(row: dict[str, str]) -> Issue:
         """Builds an issue from a CSV row."""

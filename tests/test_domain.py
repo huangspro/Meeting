@@ -4,11 +4,23 @@
 
 import unittest
 
-from meeting_platform.domain.entities import Comment, Conclusion, Issue
+from meeting_platform.domain.entities import (
+    Attachment,
+    Comment,
+    Conclusion,
+    Issue,
+    JoinRequest,
+    Meeting,
+    MeetingJoinRequest,
+    Member,
+    VerificationCode,
+)
 from meeting_platform.domain.enums import (
+    CommentType,
     ConclusionStatus,
     IssuePermission,
     IssueStatus,
+    VerificationPurpose,
 )
 from meeting_platform.domain.errors import (
     ConflictError,
@@ -19,6 +31,108 @@ from meeting_platform.domain.errors import (
 
 class DomainRuleTests(unittest.TestCase):
     """Tests rules that do not depend on storage or Flask."""
+
+    def test_meeting_and_issue_owner_boundaries(self) -> None:
+        """Checks owner-only member and conclusion operations."""
+
+        print("[test_domain] meeting and issue ownership")
+        owner_id: str = "owner"
+        member_id: str = "member"
+        meeting: Meeting = Meeting.create(
+            "Planning",
+            "Owner checks",
+            "2027-01-02T10:00",
+            "Room A",
+            30,
+            owner_id,
+            "root-id",
+        )
+        with self.assertRaises(PermissionDenied):
+            meeting.add_member(member_id, member_id)
+        meeting.add_member(owner_id, member_id)
+        self.assertIn(member_id, meeting.member_ids)
+
+        issue: Issue = Issue.create(
+            meeting.id, None, "Decision", "Owner checks", owner_id
+        )
+        issue.add_member(
+            owner_id,
+            member_id,
+            {IssuePermission.VIEW, IssuePermission.MANAGE_MEMBERS},
+        )
+        issue.add_member(owner_id, "other", {IssuePermission.VIEW})
+        with self.assertRaises(PermissionDenied):
+            issue.add_member(member_id, "third", {IssuePermission.VIEW})
+        with self.assertRaises(PermissionDenied):
+            issue.set_active_conclusion(member_id, "conclusion-id")
+        issue.set_active_conclusion(owner_id, "conclusion-id")
+        self.assertEqual(issue.conclusion_id, "conclusion-id")
+
+    def test_request_transitions_and_member_password_change(self) -> None:
+        """Checks one-time request decisions and password replacement."""
+
+        print("[test_domain] request and password transitions")
+        issue_request: JoinRequest = JoinRequest.create("issue-id", "member-id")
+        issue_request.approve("owner-id")
+        with self.assertRaises(ConflictError):
+            issue_request.reject("owner-id")
+        meeting_request: MeetingJoinRequest = MeetingJoinRequest.create(
+            "meeting-id", "member-id"
+        )
+        meeting_request.reject("owner-id")
+        with self.assertRaises(ConflictError):
+            meeting_request.approve("owner-id")
+
+        member: Member = Member.create(
+            "alice", "Alice", "alice@example.com", "old-hash"
+        )
+        member.pull_events()
+        member.change_password("new-hash")
+        self.assertEqual(member.password_hash, "new-hash")
+        self.assertEqual(member.pull_events()[0].event_type, "MemberPasswordChanged")
+        with self.assertRaises(ValidationError):
+            member.change_password("")
+
+    def test_attachment_code_and_withdraw_validation(self) -> None:
+        """Checks invalid file metadata, code purpose, and message withdrawal."""
+
+        print("[test_domain] attachment and code validation")
+        with self.assertRaises(ValidationError):
+            Attachment.create(
+                "issue-id",
+                "comment-id",
+                "member-id",
+                "file.txt",
+                "stored.txt",
+                "text/plain",
+                -1,
+            )
+        invalid_purpose: object = "unknown"
+        with self.assertRaises(ValidationError):
+            VerificationCode.create(
+                "alice@example.com",
+                invalid_purpose,  # type: ignore[arg-type]
+                "hash",
+                "2027-01-01T00:00:00+00:00",
+                "2027-01-01T00:10:00+00:00",
+            )
+        valid_code: VerificationCode = VerificationCode.create(
+            "alice@example.com",
+            VerificationPurpose.REGISTER,
+            "hash",
+            "2027-01-01T00:00:00+00:00",
+            "2027-01-01T00:10:00+00:00",
+        )
+        self.assertIs(valid_code.purpose, VerificationPurpose.REGISTER)
+
+        comment: Comment = Comment.create(
+            "issue-id", "author-id", CommentType.QUESTION, "Why?"
+        )
+        comment.pull_events()
+        with self.assertRaises(PermissionDenied):
+            comment.withdraw("other-id")
+        comment.withdraw("author-id")
+        self.assertEqual(comment.pull_events()[0].event_type, "CommentDeleted")
 
     def test_issue_requires_closed_children_and_confirmed_conclusion(
         self,

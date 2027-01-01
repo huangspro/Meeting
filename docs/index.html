@@ -476,6 +476,7 @@ export MEETING_SMTP_USERNAME="your-smtp-username"
 export MEETING_SMTP_PASSWORD="your-smtp-password"
 export MEETING_SMTP_FROM="no-reply@example.com"
 export MEETING_SMTP_SECURITY="starttls"
+export MEETING_REGISTRATION_MODE="1"
 python3 run.py</code></pre>
           <p>
             Open <code>http://127.0.0.1:5000</code> after the server starts.
@@ -484,17 +485,22 @@ python3 run.py</code></pre>
             SSL and other ports use STARTTLS. Export SMTP settings before
             starting the server.
           </p>
+          <p>
+            <code>MEETING_REGISTRATION_MODE=1</code> requires email verification.
+            <code>MEETING_REGISTRATION_MODE=2</code> registers users directly.
+          </p>
         </section>
 
         <section id="authentication">
           <h2>Authentication and Passwords</h2>
           <ol>
-            <li>Registration sends a 6-digit code to the user's email.</li>
+            <li>In mode 1, registration sends a 6-digit code to the user's email.</li>
             <li>The account is created only after the code is verified.</li>
             <li>Forgot password sends a separate 6-digit reset code.</li>
             <li>Codes expire after 10 minutes.</li>
             <li>Another code can be requested after 1 minute.</li>
             <li>Signed-in users can change their password by entering the current password.</li>
+            <li>In mode 2, new users can register without email verification.</li>
           </ol>
           <p>
             Email is sent with Python's built-in SMTP client. Hashed codes and
@@ -564,6 +570,12 @@ python3 run.py</code></pre>
             After submitting the meeting form, the application returns to
             <code>/</code> and lists the new meeting. Choose
             <strong>Open root issue</strong> to enter its workspace.
+          </p>
+          <p>
+            The meeting creator can download a JSON archive from the meeting
+            card. The archive includes the nested issue tree and related
+            records. Archiving does not change stored data. The creator can
+            also delete the complete meeting.
           </p>
         </section>
 
@@ -655,7 +667,9 @@ python3 run.py</code></pre>
           <h2>Business Rules</h2>
           <ul>
             <li>A meeting has exactly one root issue.</li>
-            <li>Registration and password reset require an unexpired email code.</li>
+            <li>Only the meeting creator can archive or delete a meeting.</li>
+            <li>The issue creator or meeting creator can delete a non-root issue and its subtree.</li>
+            <li>Mode 1 registration and password reset require an unexpired email code.</li>
             <li>Issues can contain nested sub-issues.</li>
             <li>Each issue has independent members and permissions.</li>
             <li>Every comment requires a valid comment type.</li>
@@ -682,6 +696,10 @@ python3 run.py</code></pre>
             A write creates a temporary file and then replaces the active CSV
             file. The domain layer depends only on repository interfaces.
           </p>
+          <p>
+            Meeting archives are generated as JSON downloads. They do not
+            modify CSV files or attachment files.
+          </p>
         </section>
 
         <section id="tests">
@@ -689,7 +707,8 @@ python3 run.py</code></pre>
           <pre><code>python3 -m unittest discover -s tests -v</code></pre>
           <p>
             The suite covers domain rules, application workflows, CSV
-            persistence, email verification, password management, authentication pages,
+            persistence, email verification, password management, registration
+            modes, JSON archives, cascading deletion, authentication pages,
             meeting creation, messages, polls, conclusions, and permission forms.
           </p>
         </section>

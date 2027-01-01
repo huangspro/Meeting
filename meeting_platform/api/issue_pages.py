@@ -235,6 +235,10 @@ def register_issue_page_routes(app: Flask) -> None:
             for permission in IssuePermission
         }
         is_issue_owner: bool = issue.created_by == member_id
+        is_meeting_owner: bool = meeting.created_by == member_id
+        can_delete_issue: bool = issue.parent_issue_id is not None and (
+            is_issue_owner or is_meeting_owner
+        )
         issue_open: bool = issue.status is IssueStatus.OPEN
         root_issue: Issue | None = services.issues.get_if_visible(
             member_id, meeting.root_issue_id
@@ -290,6 +294,8 @@ def register_issue_page_routes(app: Flask) -> None:
             can_manage_meeting=can_manage_meeting,
             can_confirm_conclusion=can_confirm_conclusion,
             is_issue_owner=is_issue_owner,
+            is_meeting_owner=is_meeting_owner,
+            can_delete_issue=can_delete_issue,
         )
 
     @app.get("/issues/<issue_id>/join")
